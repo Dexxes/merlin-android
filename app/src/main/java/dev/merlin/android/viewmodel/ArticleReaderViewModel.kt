@@ -1,5 +1,6 @@
 package dev.merlin.android.viewmodel
 
+import dev.merlin.android.data.MediaPositionStore
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -95,6 +96,7 @@ class ArticleReaderViewModel @Inject constructor(
     private val credentialsStore: CredentialsStore,
     commentStreamClient: CommentStreamClient,
     json: Json,
+    val mediaPositions: MediaPositionStore,
 ) : ViewModel() {
 
     /** Unter-Tags anlegen (verschachtelte Tags) gibt es nur mit merlin-nextcloud. */
@@ -387,12 +389,15 @@ class ArticleReaderViewModel @Inject constructor(
             _error.value = null
             try {
                 val fetched = api.getArticle(articleId)
+                // Vor dem Anzeigen, damit die Player den Stand anderer Geräte schon kennen.
+                mediaPositions.merge(fetched)
                 _article.value = fetched
                 articleCacheService.upsert(fetched)
                 reconcileInitialScroll(fetched)
             } catch (e: Exception) {
                 val cached = articleCacheService.article(articleId)
                 if (cached != null) {
+                    mediaPositions.merge(cached)
                     _article.value = cached
                     reconcileInitialScroll(cached)
                 } else {
@@ -625,6 +630,19 @@ class ArticleReaderViewModel @Inject constructor(
             runCatching { api.updateProgress(articleId, UpdateProgressRequest(clamped, now)) }
         }
     }
+
+    // MARK: – Wiedergabeposition von Videos
+
+    private val saveProgressState = preferencesStore.saveProgress.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    /** Stand merken (Sekunden); respektiert wie die Leseposition die Einstellung `saveProgress`. */
+    fun saveMediaPosition(seconds: Double, duration: Double, flush: Boolean) {
+        if (saveProgressState.value) mediaPositions.save(articleId, seconds, duration, flush)
+    }
+
+    fun mediaPosition(): Double = mediaPositions.position(articleId)
+
+    fun flushMediaPosition() = mediaPositions.flush(articleId)
 
     // MARK: – Artikel-Mutationen (dünne Duplikation aus ArticlesViewModel, siehe Klassen-Kommentar)
 

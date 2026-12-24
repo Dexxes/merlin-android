@@ -68,7 +68,7 @@ object ReaderMediaRewriter {
 
         fun escaped(value: String) = value.replace("&", "&amp;").replace("\"", "&quot;")
         val sourceDiv = "<div class=\"merlin-inline-media-source\" data-media-kind=\"video\"" +
-            " data-media-delivery=\"$delivery\" data-media-src=\"${escaped(src)}\">" +
+            " data-media-hero=\"1\" data-media-delivery=\"$delivery\" data-media-src=\"${escaped(src)}\">" +
             link + "</div>"
 
         // Marker ausblenden (vor dem Umbau der Figure, die davor steht – Offsets bleiben gültig).
@@ -131,7 +131,11 @@ object ReaderMediaRewriter {
      * Die Karte statt des Original-`<iframe>`s bleibt trotzdem: keine YouTube-Requests/Cookies,
      * bevor der Nutzer das Video wirklich abspielen will.
      */
-    fun rewriteYouTubeEmbeds(content: String): String = iframeTagRegex.replace(content) { tagMatch ->
+    fun rewriteYouTubeEmbeds(
+        content: String,
+        // true für das Video, das der Artikel selbst ist: nur dafür wird die Position gemerkt.
+        isMainVideo: (String) -> Boolean = { false },
+    ): String = iframeTagRegex.replace(content) { tagMatch ->
         val tag = tagMatch.value
         val rawSrc = srcAttrRegex.find(tag)?.groupValues?.get(1) ?: return@replace tag
         val decodedSrc = rawSrc
@@ -161,6 +165,7 @@ object ReaderMediaRewriter {
 
         // videoId/startSeconds bestehen nur aus [A-Za-z0-9_-] bzw. Ziffern – kein Escaping nötig.
         "<div class=\"merlin-yt-embed\" data-yt-id=\"$videoId\" data-yt-start=\"$startSeconds\" " +
+            (if (isMainVideo(videoId)) "data-yt-main=\"1\" " else "") +
             "style=\"position:relative;cursor:pointer;border-radius:8px;overflow:hidden;background:#000;aspect-ratio:16/9;margin:8px 0;\">" +
             "<img src=\"https://i.ytimg.com/vi/$videoId/hqdefault.jpg\" alt=\"\" " +
             "style=\"width:100%;height:100%;object-fit:cover;display:block;margin:0;border-radius:0;\">" +
@@ -179,6 +184,30 @@ object ReaderMediaRewriter {
      */
     const val YOUTUBE_JS = """
 (function(){
+  // Der YouTube-Player schickt seinen Stand erst, nachdem sich die Seite bei ihm gemeldet hat.
+  function trackYouTube(frame){
+    var time=0,duration=0,state=-1,last=0,started=false;
+    frame.addEventListener('load',function(){
+      frame.contentWindow.postMessage(JSON.stringify({event:'listening',id:'merlin'}),'*');
+    });
+    window.addEventListener('message',function(e){
+      if(e.source!==frame.contentWindow||typeof e.data!=='string')return;
+      var data;
+      try{data=JSON.parse(e.data);}catch(err){return;}
+      var info=data.info;
+      if((data.event!=='infoDelivery'&&data.event!=='initialDelivery')||!info)return;
+      if(typeof info.currentTime==='number')time=info.currentTime;
+      if(typeof info.duration==='number')duration=info.duration;
+      var changed=typeof info.playerState==='number'&&info.playerState!==state;
+      if(changed)state=info.playerState;
+      if(state===1)started=true;
+      if(!started)return;
+      var stopped=changed&&(state===0||state===2);
+      if(!stopped&&Math.abs(time-last)<5)return;
+      last=time;
+      MerlinHighlightBridge.onMediaPosition(state===0?0:time,duration,stopped);
+    });
+  }
   document.querySelectorAll('.merlin-yt-embed').forEach(function(card){
     card.addEventListener('click',function(e){
       if(card.getAttribute('data-yt-active'))return;
@@ -190,6 +219,12 @@ object ReaderMediaRewriter {
       var src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)
         +'?autoplay=1&playsinline=1&controls=1&modestbranding=1&rel=0';
       var start=card.getAttribute('data-yt-start')||'';
+      var main=card.hasAttribute('data-yt-main');
+      if(main){
+        var saved=Math.floor(MerlinHighlightBridge.mediaPosition());
+        if(saved>1)start=String(saved);
+        src+='&enablejsapi=1&origin='+encodeURIComponent(location.origin);
+      }
       if(start)src+='&start='+encodeURIComponent(start);
       Array.prototype.forEach.call(card.children,function(c){c.style.display='none';});
       var f=document.createElement('iframe');
@@ -197,6 +232,7 @@ object ReaderMediaRewriter {
       f.setAttribute('allowfullscreen','');
       f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
       f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;';
+      if(main)trackYouTube(f);
       f.src=src;
       card.style.cursor='default';
       card.appendChild(f);
@@ -216,6 +252,26 @@ object ReaderMediaRewriter {
     const val INLINE_MEDIA_JS = """
 (function(){
   var PLAYABLE='merlin-inline-media--playable';
+  // Aufmacher-Video: beim ersten Start an die gemerkte Stelle springen, danach den Stand melden.
+  function trackPosition(media){
+    var asked=false,resumed=false,last=0;
+    function report(flush){
+      if(!resumed||media.readyState<1)return;
+      if(!flush&&Math.abs(media.currentTime-last)<5)return;
+      last=media.currentTime;
+      MerlinHighlightBridge.onMediaPosition(media.currentTime,isFinite(media.duration)?media.duration:0,flush);
+    }
+    media.addEventListener('play',function(){
+      if(asked)return;
+      asked=true;
+      var saved=MerlinHighlightBridge.mediaPosition();
+      function seek(){if(saved>1)media.currentTime=saved;last=saved;resumed=true;}
+      if(media.readyState>=1)seek();else media.addEventListener('loadedmetadata',seek,{once:true});
+    });
+    media.addEventListener('timeupdate',function(){report(false);});
+    media.addEventListener('pause',function(){report(true);});
+    media.addEventListener('ended',function(){report(true);});
+  }
   document.querySelectorAll('figure.merlin-inline-media').forEach(function(figure){
     if(figure.querySelector('merlin-inline-player'))return;
     var source=figure.querySelector('div.merlin-inline-media-source[data-media-kind]');
@@ -231,6 +287,7 @@ object ReaderMediaRewriter {
     media.setAttribute('playsinline','');
     var poster=figure.querySelector('img');
     media.src=src;
+    if(source.hasAttribute('data-media-hero'))trackPosition(media);
 
     var player=document.createElement('merlin-inline-player');
     player.className='merlin-inline-player--'+kind;

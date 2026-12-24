@@ -33,6 +33,10 @@ class ReaderJsBridge(
     private val onOpenExternalLink: (String) -> Unit = {},
     /** Unterkante der Akzentfläche des Plakat-Headers in CSS-px ab Seitenanfang (siehe `layoutPoster` in `READER_JS`). */
     private val onPosterBottom: (Float) -> Unit = {},
+    /** Gemerkte Wiedergabeposition des Artikel-Videos in Sekunden. */
+    private val savedMediaPosition: () -> Double = { 0.0 },
+    /** Stand des Artikel-Videos (Sekunden, Länge, sofort senden). */
+    private val onMediaProgress: (Double, Double, Boolean) -> Unit = { _, _, _ -> },
 ) {
     @Serializable
     data class SelectionRect(val x: Float, val y: Float, val width: Float, val height: Float)
@@ -51,6 +55,15 @@ class ReaderJsBridge(
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** Synchron: das Skript springt direkt an die Stelle. */
+    @JavascriptInterface
+    fun mediaPosition(): Double = savedMediaPosition()
+
+    @JavascriptInterface
+    fun onMediaPosition(position: Double, duration: Double, flush: Boolean) {
+        mainHandler.post { onMediaProgress(position, duration, flush) }
+    }
 
     @JavascriptInterface
     fun onCreateHighlight(payloadJson: String) {

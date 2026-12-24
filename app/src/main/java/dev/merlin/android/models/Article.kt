@@ -82,6 +82,10 @@ data class Article(
     // + Default greift, kein Crash).
     val scrollProgress: Float = 0f,
     val scrollUpdatedAt: Long = 0L,
+    // Geräteübergreifende Wiedergabeposition des Videos in Sekunden (0 = von vorn) und der
+    // Zeitstempel dazu, siehe MediaPositionStore.
+    val mediaPosition: Double = 0.0,
+    val mediaUpdatedAt: Long = 0L,
     // Paywall-Hinweis (siehe PaywallWarningBanner/SiteCredentialsScreen): vom Server gesetzt,
     // wenn die Volltext-Extraktion an einer Paywall gescheitert ist und keine gültigen
     // Site-Credentials für die Domain vorlagen. `requiresLoginPage` ist nur gesetzt, wenn auch

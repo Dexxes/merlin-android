@@ -97,6 +97,10 @@ fun ReaderWebView(
     commentCounts: Map<Int, Int> = emptyMap(),
     onOpenComments: (Int, String) -> Unit = { _, _ -> },
     onCommentAnchor: (CommentAnchor) -> Unit = {},
+    // Wiedergabeposition des Artikel-Videos (Aufmacher-Video, YouTube).
+    savedMediaPosition: () -> Double = { 0.0 },
+    onMediaProgress: (Double, Double, Boolean) -> Unit = { _, _, _ -> },
+    onFlushMediaPosition: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val webViewRef = remember { arrayOfNulls<ScrollRangeWebView>(1) }
@@ -196,6 +200,8 @@ fun ReaderWebView(
                         onSelectionChanged = onSelectionChanged,
                         onInfoPopover = onInfoPopover,
                         onPosterBottom = { onPosterBottomState.value(it) },
+                        savedMediaPosition = savedMediaPosition,
+                        onMediaProgress = onMediaProgress,
                         onOpenExternalLink = { url ->
                             // Kein Browser installiert / Intent nicht auflösbar: still ignorieren.
                             runCatching {
@@ -267,6 +273,7 @@ fun ReaderWebView(
     DisposableEffect(Unit) {
         onDispose {
             chromeClient.onHideCustomView()
+            onFlushMediaPosition()
             val webView = webViewRef[0] ?: return@onDispose
             // Quick-Close-Guard (siehe restoreAppliedRef oben): ohne angewendeten
             // Restore lieber gar nicht speichern – die bestehende Position bleibt gültig.

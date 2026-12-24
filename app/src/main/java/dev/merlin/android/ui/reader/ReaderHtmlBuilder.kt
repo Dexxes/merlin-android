@@ -90,6 +90,7 @@ object ReaderHtmlBuilder {
         // Reihenfolge wie im iOS-Template (`buildReaderHTML` in ArticleReaderView.swift):
         // Titelbild einfügen → Titelbild-Entfernung bei ARD/ZDF/3sat/Arte → Aufmacher-Video →
         // YouTube-Karten.
+        val markerSrc = article.content?.let { ReaderMediaRewriter.parseMarker(it)?.src }
         val bodyHtml = ReaderMediaRewriter.rewriteYouTubeEmbeds(
             promoteHeroVideo(
                 stripHeroImageIfShownAsVideoCover(
@@ -101,7 +102,7 @@ object ReaderHtmlBuilder {
                 ),
                 article,
             ),
-        )
+        ) { videoId -> videoId in article.url || markerSrc?.contains(videoId) == true }
         val leadsWithHero = leadsWithHero(bodyHtml, article)
         val css = buildCss(appearance, isSystemDark, transparentBackground)
         val headerHtml = buildHeaderHtml(article, leadsWithHero, texts)

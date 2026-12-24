@@ -93,6 +93,9 @@ interface MerlinApi {
     @PUT("api/articles/{id}/progress")
     suspend fun updateProgress(@Path("id") id: Int, @Body body: UpdateProgressRequest): ProgressResponse
 
+    @PUT("api/articles/{id}/media-position")
+    suspend fun updateMediaPosition(@Path("id") id: Int, @Body body: UpdateMediaPositionRequest): MediaPositionResponse
+
     // ── Merlin Dateien (nur merlin-nextcloud ≥ 1.0.18) ─────────────────────
     // Der Upload selbst läuft per WebDAV, siehe dev.merlin.android.share.FileUploader.
 
@@ -356,6 +359,12 @@ data class ToggleArchiveResponse(val isArchived: Boolean, val archivedAt: String
 
 @Serializable
 data class UpdateProgressRequest(val progress: Float, val updatedAt: Long)
+
+@Serializable
+data class UpdateMediaPositionRequest(val position: Double, val updatedAt: Long)
+
+@Serializable
+data class MediaPositionResponse(val mediaPosition: Double = 0.0, val mediaUpdatedAt: Long = 0L)
 
 @Serializable
 data class ProgressResponse(val scrollProgress: Float = 0f, val scrollUpdatedAt: Long = 0L)

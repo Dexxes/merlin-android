@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Videos remember their playback position and resume there, synced across
+  devices with the server (Merlin server 1.1.1 or newer), as on iOS and the
+  web. This covers the ARD/ZDF/3sat/Arte player, the lead video of an article
+  and YouTube when the video is the article. The native player shows "Resume at
+  …" on its cover. "Save reading position" also controls this.
 - App tour on first start, as on iOS: a dimmed overlay with a spotlight on the
   element being explained and a card with progress dots, Back/Next and "Skip
   Tour". It covers adding articles (+), the navigation menu and view switch,

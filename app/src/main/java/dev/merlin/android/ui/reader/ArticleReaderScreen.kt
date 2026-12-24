@@ -804,6 +804,9 @@ fun ArticleReaderScreen(
                                                 onReaderScrollMetrics(offset, range)
                                             },
                                             transparentBackground = showsPaper,
+                                            savedMediaPosition = viewModel::mediaPosition,
+                                            onMediaProgress = viewModel::saveMediaPosition,
+                                            onFlushMediaPosition = viewModel::flushMediaPosition,
                                             onPosterBottom = { cssPx ->
                                                 // Bei ARD/ZDF/3sat/Arte steht der native Player über der
                                                 // WebView, die Akzentfläche liegt dann nicht unter der Statusleiste.
