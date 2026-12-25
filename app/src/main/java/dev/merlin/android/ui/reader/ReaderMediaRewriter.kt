@@ -217,6 +217,28 @@ object ReaderMediaRewriter {
 (function(){
   var PLAYABLE='merlin-inline-media--playable';
   // Position je Player merken: beim ersten Start an die gemerkte Stelle springen.
+  // „Weiter bei …“ auf dem Player, solange noch nichts abgespielt wurde.
+  var badges={};
+  function showResume(key,label){
+    var b=badges[key];
+    if(!b||b.media.dataset.merlinPlayed)return;
+    if(!label){if(b.el){b.el.remove();b.el=null;}return;}
+    if(!b.el){
+      b.el=document.createElement('button');
+      b.el.type='button';
+      b.el.className='merlin-inline-resume';
+      b.el.addEventListener('click',function(){b.media.play();});
+      b.player.appendChild(b.el);
+    }
+    b.el.textContent=label;
+  }
+  function watchResume(key,media,player){
+    badges[key]={media:media,player:player,el:null};
+    media.addEventListener('play',function(){
+      media.dataset.merlinPlayed='1';
+      if(badges[key].el){badges[key].el.remove();badges[key].el=null;}
+    });
+  }
   function trackPosition(media,src){
     var bridge=window.MerlinHighlightBridge;
     if(!bridge||!bridge.mediaPosition)return;
@@ -294,6 +316,8 @@ object ReaderMediaRewriter {
     }
     figure.insertBefore(player,figure.firstChild);
     figure.classList.add(PLAYABLE);
+    var bridge=window.MerlinHighlightBridge;
+    if(bridge&&bridge.resumeLabel){watchResume(src,media,player);showResume(src,bridge.resumeLabel(src));}
 
     media.addEventListener('error',function(){
       if(player.parentNode)player.parentNode.removeChild(player);
@@ -325,6 +349,14 @@ object ReaderMediaRewriter {
               -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
             }
             merlin-inline-player.merlin-inline-player--playing .merlin-inline-play { display: none; }
+            merlin-inline-player { position: relative; }
+            merlin-inline-player .merlin-inline-resume {
+              position: absolute; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px;
+              border: 0; border-radius: 999px; -webkit-appearance: none; appearance: none;
+              color: #fff; background: rgba(0,0,0,0.55); font-family: -apple-system, sans-serif; font-size: 14px; font-weight: 600;
+              font-variant-numeric: tabular-nums; white-space: nowrap;
+            }
+            merlin-inline-player.merlin-inline-player--cover .merlin-inline-resume { top: calc(50% + 46px); }
             figure.merlin-inline-media > .merlin-inline-media-source {
               margin: 4px 0 1em; font-size: 0.85em;
             }

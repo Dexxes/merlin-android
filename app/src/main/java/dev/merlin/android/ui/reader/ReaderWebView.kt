@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
+import android.text.format.DateUtils
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -201,6 +202,13 @@ fun ReaderWebView(
                         onPosterBottom = { onPosterBottomState.value(it) },
                         mediaPosition = mediaPosition,
                         onMediaPosition = onMediaPosition,
+                        resumeLabel = { media ->
+                            val seconds = mediaPosition(media).toInt()
+                            if (seconds <= 1) "" else ctx.getString(
+                                R.string.audioPlayer_resumeAt,
+                                DateUtils.formatElapsedTime(seconds.toLong()),
+                            )
+                        },
                         onOpenExternalLink = { url ->
                             // Kein Browser installiert / Intent nicht auflösbar: still ignorieren.
                             runCatching {

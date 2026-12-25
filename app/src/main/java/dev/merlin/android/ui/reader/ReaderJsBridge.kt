@@ -35,6 +35,8 @@ class ReaderJsBridge(
     private val onPosterBottom: (Float) -> Unit = {},
     /** Gemerkte Stelle (Sekunden) eines Players im Text, Schlüssel ist die Medien-URL. */
     private val mediaPosition: (String) -> Double = { 0.0 },
+    /** „Weiter bei …“ für einen Player, leer ohne gemerkte Stelle. */
+    private val resumeLabel: (String) -> String = { "" },
     private val onMediaPosition: (media: String, seconds: Double, duration: Double, flush: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
     @Serializable
@@ -114,6 +116,9 @@ class ReaderJsBridge(
     /** Synchron: die Seite springt damit beim ersten Start an die gemerkte Stelle. */
     @JavascriptInterface
     fun mediaPosition(media: String): Double = mediaPosition.invoke(media)
+
+    @JavascriptInterface
+    fun resumeLabel(media: String): String = resumeLabel.invoke(media)
 
     @JavascriptInterface
     fun onMediaPosition(media: String, seconds: Double, duration: Double, flush: Boolean) {
