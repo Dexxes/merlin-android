@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Audio players in the middle of an article (e.g. ARD Sounds episodes on ard.de)
+  show the episode cover, and every player remembers its own playback position,
+  synced across devices. Needs merlin-nextcloud 1.1.2.
 - App tour on first start, as on iOS: a dimmed overlay with a spotlight on the
   element being explained and a card with progress dots, Back/Next and "Skip
   Tour". It covers adding articles (+), the navigation menu and view switch,

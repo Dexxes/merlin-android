@@ -216,6 +216,27 @@ object ReaderMediaRewriter {
     const val INLINE_MEDIA_JS = """
 (function(){
   var PLAYABLE='merlin-inline-media--playable';
+  // Position je Player merken: beim ersten Start an die gemerkte Stelle springen.
+  function trackPosition(media,src){
+    var bridge=window.MerlinHighlightBridge;
+    if(!bridge||!bridge.mediaPosition)return;
+    var resumed=false,last=0;
+    function report(flush){
+      if(!resumed||media.readyState<1)return;
+      if(!flush&&Math.abs(media.currentTime-last)<5)return;
+      last=media.currentTime;
+      bridge.onMediaPosition(src,media.currentTime,isFinite(media.duration)?media.duration:0,flush);
+    }
+    media.addEventListener('play',function(){
+      if(resumed)return;
+      var seconds=bridge.mediaPosition(src);
+      function seek(){if(seconds>1)media.currentTime=seconds;last=seconds;resumed=true;}
+      if(media.readyState>=1)seek();else media.addEventListener('loadedmetadata',seek,{once:true});
+    });
+    media.addEventListener('timeupdate',function(){report(false);});
+    media.addEventListener('pause',function(){report(true);});
+    media.addEventListener('ended',function(){report(true);});
+  }
   document.querySelectorAll('figure.merlin-inline-media').forEach(function(figure){
     if(figure.querySelector('merlin-inline-player'))return;
     var source=figure.querySelector('div.merlin-inline-media-source[data-media-kind]');
@@ -253,7 +274,9 @@ object ReaderMediaRewriter {
       probe.src=poster.currentSrc||poster.src;
       media.addEventListener('loadedmetadata',function(){ratio(media.videoWidth,media.videoHeight);});
     }
-    figure.insertBefore(player,figure.firstChild);
+    trackPosition(media,src);
+    // Audio: das Cover bleibt stehen, die Steuerung folgt darunter.
+    figure.insertBefore(player,kind==='audio'&&poster&&poster.parentNode===figure?poster.nextSibling:figure.firstChild);
     figure.classList.add(PLAYABLE);
 
     media.addEventListener('error',function(){
@@ -270,6 +293,9 @@ object ReaderMediaRewriter {
             figure.merlin-inline-media.merlin-inline-media--playable > .merlin-img-error,
             figure.merlin-inline-media.merlin-inline-media--playable > .merlin-inline-media-source {
               display: none;
+            }
+            figure.merlin-inline-media--audio.merlin-inline-media--playable > img {
+              display: block; max-width: min(100%, 360px); margin-left: auto; margin-right: auto;
             }
             figure.merlin-inline-media > .merlin-inline-media-source {
               margin: 4px 0 1em; font-size: 0.85em;

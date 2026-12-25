@@ -97,6 +97,9 @@ fun ReaderWebView(
     commentCounts: Map<Int, Int> = emptyMap(),
     onOpenComments: (Int, String) -> Unit = { _, _ -> },
     onCommentAnchor: (CommentAnchor) -> Unit = {},
+    // Wiedergabestände der Player mitten im Text.
+    mediaPosition: (String) -> Double = { 0.0 },
+    onMediaPosition: (String, Double, Double, Boolean) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val webViewRef = remember { arrayOfNulls<ScrollRangeWebView>(1) }
@@ -196,6 +199,8 @@ fun ReaderWebView(
                         onSelectionChanged = onSelectionChanged,
                         onInfoPopover = onInfoPopover,
                         onPosterBottom = { onPosterBottomState.value(it) },
+                        mediaPosition = mediaPosition,
+                        onMediaPosition = onMediaPosition,
                         onOpenExternalLink = { url ->
                             // Kein Browser installiert / Intent nicht auflösbar: still ignorieren.
                             runCatching {

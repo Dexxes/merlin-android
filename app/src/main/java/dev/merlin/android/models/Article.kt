@@ -37,6 +37,10 @@ object FavoritedAtSerializer : KSerializer<String?> {
     }
 }
 
+/** Stand eines Players mitten im Artikeltext (Sekunden und Epoch-Millis des Schreibens). */
+@Serializable
+data class InlineMediaPosition(val position: Double = 0.0, val updatedAt: Long = 0L)
+
 /**
  * Äquivalent zu `Article.swift` (merlin-ios).
  *
@@ -98,6 +102,9 @@ data class Article(
     // den Offline-Cache geschrieben (der Login-Status des Nutzers kann sich ändern), siehe
     // `ArticleCacheService.upsert` – gleiche Begründung wie im iOS-Original (`Article.encode`).
     val supportBox: SupportBox? = null,
+    /** Stand je Player mitten im Text (Schlüssel: Medien-URL), nicht im Offline-Cache.
+     * null bei älteren Servern (merlin-nextcloud < 1.1.2). */
+    val inlineMediaPositions: Map<String, InlineMediaPosition>? = null,
 ) {
     /** true, sobald [favoritedAt] gesetzt ist – Bool-Convenience für bestehenden UI-Code. */
     val isFavorite: Boolean

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.merlin.android.models.InlineMediaPosition
 import dev.merlin.android.models.ArticleFilter
 import dev.merlin.android.models.ProgressEdge
 import dev.merlin.android.models.Tag
@@ -276,9 +277,21 @@ class PreferencesStore @Inject constructor(
         it[progressTsKey(articleId)] = updatedAt
     }
 
+    // Stände der Player mitten im Text, je Artikel als JSON {Medien-URL: Stand}.
+    private fun inlineMediaKey(articleId: Int) = stringPreferencesKey("media_$articleId")
+
+    suspend fun savedInlineMediaPositions(articleId: Int): Map<String, InlineMediaPosition> =
+        dataStore.data.first()[inlineMediaKey(articleId)]
+            ?.let { runCatching { json.decodeFromString<Map<String, InlineMediaPosition>>(it) }.getOrNull() }
+            ?: emptyMap()
+
+    suspend fun saveInlineMediaPositions(articleId: Int, positions: Map<String, InlineMediaPosition>) = dataStore.edit {
+        it[inlineMediaKey(articleId)] = json.encodeToString(positions)
+    }
+
     suspend fun clearReadingPositions() = dataStore.edit { prefs ->
         val toRemove = prefs.asMap().keys.filter {
-            it.name.startsWith("pos_") || it.name.startsWith("pct_") || it.name.startsWith("pctts_")
+            it.name.startsWith("pos_") || it.name.startsWith("pct_") || it.name.startsWith("pctts_") || it.name.startsWith("media_")
         }
         toRemove.forEach { prefs.remove(it) }
     }
