@@ -1,5 +1,7 @@
 package dev.merlin.android.ui.screens
 
+import dev.merlin.android.viewmodel.GeniosViewModel
+import dev.merlin.android.ui.genios.GeniosLibraryPickerDialog
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -502,7 +504,19 @@ fun ArticleListScreen(
 
     // App-Tour beim ersten Start (und nach „App-Tour“ im Seitenmenü), wie in ArticleListView.swift.
     if (tourDone == false) {
+        val geniosViewModel: GeniosViewModel = hiltViewModel()
+        val geniosLibraries by geniosViewModel.libraries.collectAsState()
+        val geniosSelectedIds by geniosViewModel.selectedIds.collectAsState()
+        var showGeniosPicker by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { geniosViewModel.refresh() }
+        if (showGeniosPicker) {
+            GeniosLibraryPickerDialog(geniosViewModel, onDismiss = { showGeniosPicker = false })
+        }
         OnboardingTourOverlay(
+            showGenios = geniosLibraries.isNotEmpty(),
+            geniosLibraryNames = geniosLibraries.filter { it.id in geniosSelectedIds }.map { it.name },
+            onChooseGeniosLibrary = { showGeniosPicker = true },
+            onGeniosAsked = geniosViewModel::markAsked,
             anchors = tourAnchors,
             isCardView = isCardView,
             accentColorHex = accentColorHex,

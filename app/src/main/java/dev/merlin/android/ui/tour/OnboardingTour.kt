@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BorderColor
@@ -190,9 +191,11 @@ private data class TourStep(
     val listViewOnly: Boolean = false,
     /** Auswahl der Akzentfarbe in der Karte (letzter Schritt). */
     val showsAccentPicker: Boolean = false,
+    /** Frage nach dem Bibliotheksausweis (Genios). */
+    val showsGeniosChooser: Boolean = false,
 )
 
-private fun tourSteps(isCardView: Boolean): List<TourStep> = listOf(
+private fun tourSteps(isCardView: Boolean, showGenios: Boolean): List<TourStep> = listOf(
     TourStep(Icons.Filled.WavingHand, R.string.onboarding_step1_title, R.string.onboarding_step1_body, TourPhase.LIST, null),
     TourStep(Icons.Filled.AddCircleOutline, R.string.onboarding_step2_title, R.string.onboarding_step2_body, TourPhase.LIST, TourAnchor.PLUS_BUTTON, circularSpotlight = true),
     TourStep(Icons.Filled.Menu, R.string.onboarding_step3_title, R.string.android_onboarding_navigationMenu_body, TourPhase.LIST_DRAWER, TourAnchor.LIST_DRAWER),
@@ -207,7 +210,8 @@ private fun tourSteps(isCardView: Boolean): List<TourStep> = listOf(
     TourStep(Icons.Filled.BorderColor, R.string.onboarding_step12_title, R.string.onboarding_step12_body, TourPhase.HIGHLIGHTS, TourAnchor.DEMO_HIGHLIGHT),
     TourStep(Icons.AutoMirrored.Filled.Undo, R.string.android_onboarding_undo_title, R.string.android_onboarding_undo_body, TourPhase.UNDO, TourAnchor.DEMO_UNDO_SNACKBAR),
     TourStep(Icons.Filled.Palette, R.string.onboarding_accentColor_title, R.string.onboarding_accentColor_body, TourPhase.LIST, null, showsAccentPicker = true),
-).filter { !(isCardView && it.listViewOnly) }
+    TourStep(Icons.Filled.AccountBalance, R.string.onboarding_genios_title, R.string.genios_hint, TourPhase.LIST, null, showsGeniosChooser = true),
+).filter { !(isCardView && it.listViewOnly) && (showGenios || !it.showsGeniosChooser) }
 
 /** Positionen der hervorhebbaren Elemente, in Root-Koordinaten. */
 class TourAnchors {
@@ -243,10 +247,16 @@ fun OnboardingTourOverlay(
     onAccentColorCommit: () -> Unit,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Nur, wenn der Server eine Bibliotheksliste hat. */
+    showGenios: Boolean = false,
+    geniosLibraryNames: List<String> = emptyList(),
+    onChooseGeniosLibrary: () -> Unit = {},
+    onGeniosAsked: () -> Unit = {},
 ) {
     // Beim Öffnen festhalten, damit sich die Schrittzahl nicht verschiebt, wenn jemand während
     // der Tour (theoretisch) die Ansicht wechselt.
-    val steps = remember { tourSteps(isCardView) }
+    // Die Bibliotheksliste kann erst nach dem Start der Tour eintreffen, ihr Schritt steht am Ende.
+    val steps = remember(showGenios) { tourSteps(isCardView, showGenios) }
     var stepIndex by rememberSaveable { mutableIntStateOf(0) }
     val index = stepIndex.coerceIn(0, steps.lastIndex)
     val step = steps[index]
@@ -256,6 +266,7 @@ fun OnboardingTourOverlay(
 
     fun finish() {
         if (accentChanged) onAccentColorCommit()
+        if (step.showsGeniosChooser) onGeniosAsked()
         onFinish()
     }
 
@@ -359,6 +370,8 @@ fun OnboardingTourOverlay(
                     onAccentColorChange(hex)
                 },
                 maxCardHeight = cardMaxHeight,
+                geniosLibraryNames = geniosLibraryNames,
+                onChooseGeniosLibrary = onChooseGeniosLibrary,
             )
         }
     }
@@ -375,6 +388,8 @@ private fun TourCard(
     onSkip: () -> Unit,
     onPickAccent: (String) -> Unit,
     maxCardHeight: Dp,
+    geniosLibraryNames: List<String>,
+    onChooseGeniosLibrary: () -> Unit,
 ) {
     val step = steps[index]
     val isLast = index == steps.lastIndex
@@ -447,6 +462,18 @@ private fun TourCard(
                 }
                 if (step.showsAccentPicker) {
                     AccentColorChooser(accentColorHex, onPickAccent, Modifier.padding(bottom = 24.dp))
+                }
+                if (step.showsGeniosChooser) {
+                    geniosLibraryNames.forEach {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    OutlinedButton(
+                        onClick = onChooseGeniosLibrary,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        modifier = Modifier.padding(bottom = 24.dp),
+                    ) {
+                        Text(stringResource(R.string.onboarding_genios_choose))
+                    }
                 }
             }
 

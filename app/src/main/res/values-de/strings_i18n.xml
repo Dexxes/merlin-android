@@ -305,6 +305,7 @@
     <string name="articleReader_quote_showSource">"Quelle"</string>
     <string name="articleReader_quote_size">"Schriftgröße"</string>
     <string name="articleReader_quote_style">"Design"</string>
+    <string name="articleReader_searchOnGenios">"Bei Genios suchen"</string>
     <string name="articleReader_shareLink_createButton">"Freigabelink erstellen"</string>
     <string name="articleReader_shareLink_expiresOn">"Läuft ab am"</string>
     <string name="articleReader_shareLink_explainer">"Erstelle einen öffentlichen Link, um diesen Artikel mit anderen zu teilen – auch ohne Merlin-Konto."</string>
@@ -380,6 +381,10 @@
     <string name="fileShare_failed">"Die Datei konnte nicht geladen werden."</string>
     <string name="fileShare_loading">"Datei wird geladen …"</string>
     <string name="fileText_createEvent">"Termin erstellen"</string>
+    <string name="genios_hint">"Bibliotheken ermöglichen mit der Genios-Datenbank Zugriff auf Presseartikel, die sonst durch eine Paywall eingeschränkt sind."</string>
+    <string name="genios_noLibraryFound">"Keine Bibliothek gefunden."</string>
+    <string name="genios_searchPrompt">"Bibliothek oder Stadt suchen"</string>
+    <string name="genios_title">"Bibliotheksausweis (Genios)"</string>
     <string name="lightbox_liveText">"Text im Bild"</string>
     <string name="lightbox_liveTextDone">"Fertig"</string>
     <string name="lightbox_liveTextFailed">"Text konnte nicht erkannt werden"</string>
@@ -427,6 +432,8 @@
     <string name="onboarding_demo_sampleArticle_title">"Fischotter könnte in Berlin wieder heimisch werden"</string>
     <string name="onboarding_demo_sampleHighlight">"In einer Zeit endlosen Scrollens wirkt langsames Lesen fast schon radikal. Doch eine wachsende Zahl an Studien legt nahe, dass tiefes, bewusstes Lesen eine der wertvollsten Fähigkeiten sein könnte, die wir kultivieren können."</string>
     <string name="onboarding_demo_sampleHighlightPhrase">"tiefes, bewusstes Lesen eine der wertvollsten Fähigkeiten sein könnte, die wir kultivieren können"</string>
+    <string name="onboarding_genios_choose">"Bibliothek auswählen"</string>
+    <string name="onboarding_genios_title">"Hast du einen Bibliotheksausweis?"</string>
     <string name="onboarding_progress">"Schritt %1$s von %2$s"</string>
     <plurals name="onboarding_retention_articles">
         <item quantity="one">"Archivierte Artikel werden %1$d Tag nach dem Archivieren gelöscht."</item>

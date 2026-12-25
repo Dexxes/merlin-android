@@ -305,6 +305,7 @@
     <string name="articleReader_quote_showSource">"Source"</string>
     <string name="articleReader_quote_size">"Font size"</string>
     <string name="articleReader_quote_style">"Design"</string>
+    <string name="articleReader_searchOnGenios">"Search on Genios"</string>
     <string name="articleReader_shareLink_createButton">"Create Share Link"</string>
     <string name="articleReader_shareLink_expiresOn">"Expires On"</string>
     <string name="articleReader_shareLink_explainer">"Create a public link to share this article with anyone, even without a Merlin account."</string>
@@ -380,6 +381,10 @@
     <string name="fileShare_failed">"The file could not be loaded."</string>
     <string name="fileShare_loading">"Loading file …"</string>
     <string name="fileText_createEvent">"Create event"</string>
+    <string name="genios_hint">"With the Genios database, libraries give access to press articles that are otherwise restricted by a paywall."</string>
+    <string name="genios_noLibraryFound">"No library found."</string>
+    <string name="genios_searchPrompt">"Search library or city"</string>
+    <string name="genios_title">"Library card (Genios)"</string>
     <string name="lightbox_liveText">"Text in image"</string>
     <string name="lightbox_liveTextDone">"Done"</string>
     <string name="lightbox_liveTextFailed">"Text could not be recognized"</string>
@@ -427,6 +432,8 @@
     <string name="onboarding_demo_sampleArticle_title">"Otters could become native to Berlin again"</string>
     <string name="onboarding_demo_sampleHighlight">"In an era of endless scrolling, slow reading feels almost radical. But a growing body of research suggests that deep, intentional reading may be one of the most valuable skills we can cultivate."</string>
     <string name="onboarding_demo_sampleHighlightPhrase">"deep, intentional reading may be one of the most valuable skills we can cultivate"</string>
+    <string name="onboarding_genios_choose">"Choose library"</string>
+    <string name="onboarding_genios_title">"Do you have a library card?"</string>
     <string name="onboarding_progress">"Step %1$s of %2$s"</string>
     <plurals name="onboarding_retention_articles">
         <item quantity="one">"Archived articles are deleted %1$d day after archiving."</item>

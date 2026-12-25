@@ -1,5 +1,10 @@
 package dev.merlin.android.ui.reader
 
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import dev.merlin.android.models.GeniosLink
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.Highlight
 import dev.merlin.android.models.ReaderTheme
@@ -203,6 +208,54 @@ object ReaderHtmlBuilder {
             ReaderTheme.DARK -> Triple("#000000", "#E8E8E8", "#98989D")
             ReaderTheme.SEPIA -> Triple("#F5ECD9", "#3A2E1F", "#7A6350")
         }
+
+    /**
+     * Setzt „Bei Genios suchen“ unter den Header bzw. entfernt den Block wieder (leere [links]).
+     * Außerhalb von `#merlin-content`, damit sich die XPaths der Markierungen nicht verschieben.
+     * Bei mehreren Bibliotheken klappt ein `<details>` die Auswahl auf. Alle Texte per `textContent`.
+     */
+    fun geniosScript(links: List<GeniosLink>, label: String): String {
+        val data = buildJsonArray {
+            links.forEach { link ->
+                add(buildJsonObject {
+                    put("name", link.name)
+                    put("url", link.url)
+                })
+            }
+        }
+        val title = JsonPrimitive(label)
+        return """
+            (function() {
+              var old = document.getElementById('merlin-genios'); if (old) old.remove();
+              var links = $data, label = $title;
+              var header = document.getElementById('merlin-header');
+              if (!links.length || !header) return;
+              var style = 'display:inline-block;margin:4px 8px 4px 0;padding:8px 14px;border:1px solid currentColor;border-radius:20px;color:inherit;text-decoration:none;';
+              function anchor(link, text) {
+                var a = document.createElement('a');
+                a.href = link.url; a.textContent = text; a.style.cssText = style;
+                a.addEventListener('click', function(ev) {
+                  ev.preventDefault(); ev.stopPropagation(); MerlinHighlightBridge.onOpenExternalLink(link.url);
+                });
+                return a;
+              }
+              var box = document.createElement('div');
+              box.id = 'merlin-genios';
+              box.style.cssText = 'padding:12px 20px 0;-webkit-user-select:none;user-select:none;';
+              if (links.length === 1) {
+                box.appendChild(anchor(links[0], label));
+              } else {
+                var details = document.createElement('details');
+                var summary = document.createElement('summary');
+                summary.textContent = label; summary.style.cssText = style + 'cursor:pointer;';
+                details.appendChild(summary);
+                links.forEach(function(link) { details.appendChild(anchor(link, link.name)); });
+                box.appendChild(details);
+              }
+              header.parentNode.insertBefore(box, header.nextSibling);
+            })();
+        """.trimIndent()
+    }
 
     /**
      * Plakat-Header wie `articleHeader` in `ArticleReaderView.swift` (Design „Plakat-Header mit
