@@ -12,77 +12,70 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.Reminder
+import dev.merlin.android.network.CredentialsStore
+import dev.merlin.android.network.MerlinApi
+import dev.merlin.android.network.ReminderRequest
+import dev.merlin.android.network.ServerReminder
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import retrofit2.HttpException
 
 /**
- * Äquivalent zu `ReminderService.swift`. Persistiert Reminder in Room (statt
- * JSON-Datei) und plant exakte Alarme über [AlarmManager] statt
- * `UNCalendarNotificationTrigger` – Android kennt keinen "Termin-Notification"-
- * Mechanismus, daher feuert der Alarm [ReminderBroadcastReceiver], der die
- * eigentliche Notification baut/postet und den Reminder als `FIRED` markiert.
- * Mutex-isoliert als Kotlin-Äquivalent zu Swifts `actor`.
+ * Äquivalent zu `ReminderService.swift`. Persistiert Reminder in Room und plant Alarme über
+ * [AlarmManager] – Android kennt keinen "Termin-Notification"-Mechanismus, daher feuert der Alarm
+ * [ReminderBroadcastReceiver], der die Notification baut und den Reminder als `FIRED` markiert.
+ *
+ * Erinnerungen gelten auf allen Geräten: [sync] schickt lokale Änderungen ([ReminderEntity.dirty])
+ * an den Server, übernimmt dessen Liste und plant die Alarme dazu. Der Server benachrichtigt nicht
+ * selbst. Gegen einen Server ohne die Routen bleibt alles lokal.
  */
 @Singleton
 class ReminderService @Inject constructor(
     @ApplicationContext private val context: Context,
     private val reminderDao: ReminderDao,
+    private val api: MerlinApi,
+    private val credentialsStore: CredentialsStore,
+    private val preferencesStore: PreferencesStore,
 ) {
     private val mutex = Mutex()
     private val alarmManager get() = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
     /** Alle wartenden Reminder, sortiert nach Auslösezeitpunkt (am nächsten zuerst). */
-    suspend fun all(): List<Reminder> = mutex.withLock {
-        reminderDao.getAll()
-            .map { it.toModel() }
-            .filter { it.status == Reminder.Status.PENDING }
-            .sortedBy { it.triggerAt }
-    }
+    suspend fun all(): List<Reminder> = mutex.withLock { pending().sortedBy { it.triggerAt } }
 
     /** Der wartende Reminder für einen bestimmten Artikel, oder null. */
-    suspend fun reminder(articleId: Int): Reminder? = mutex.withLock {
-        reminderDao.getAll()
-            .map { it.toModel() }
-            .firstOrNull { it.articleId == articleId && it.status == Reminder.Status.PENDING }
-    }
+    suspend fun reminder(articleId: Int): Reminder? = mutex.withLock { pending().firstOrNull { it.articleId == articleId } }
+
+    suspend fun schedule(article: Article, triggerAtMillis: Long) = schedule(article.id, article.displayTitle, triggerAtMillis)
 
     /**
-     * Prüft Berechtigungen, ersetzt einen ggf. bestehenden Reminder für den
-     * Artikel und plant einen exakten Alarm für [triggerAtMillis].
+     * Ersetzt einen ggf. bestehenden Reminder für den Artikel, plant den Alarm und gleicht ab.
+     * Ohne Mitteilungs-Berechtigung wird nichts angelegt.
      */
-    suspend fun schedule(article: Article, triggerAtMillis: Long) {
+    suspend fun schedule(articleId: Int, title: String, triggerAtMillis: Long) {
         if (!hasNotificationPermission()) throw ReminderError.PermissionDenied
-        if (!canScheduleExactAlarms()) throw ReminderError.ExactAlarmNotPermitted
-
-        mutex.withLock {
-            val existing = reminderDao.getAll()
-                .map { it.toModel() }
-                .firstOrNull { it.articleId == article.id && it.status == Reminder.Status.PENDING }
-            if (existing != null) {
-                cancelAlarm(existing)
-                reminderDao.upsert(existing.copy(status = Reminder.Status.CANCELLED).toEntity())
-            }
-
-            val reminder = Reminder(
-                articleId = article.id,
-                articleTitle = article.displayTitle,
-                triggerAt = triggerAtMillis,
-            )
-            scheduleAlarm(reminder)
-            reminderDao.upsert(reminder.toEntity())
-        }
+        mutex.withLock { replace(articleId, title, triggerAtMillis, dirty = true) }
+        sync()
     }
 
     /** Storniert den wartenden Reminder für einen Artikel (No-op, falls keiner existiert). */
-    suspend fun cancel(articleId: Int) = mutex.withLock {
-        val existing = reminderDao.getAll()
-            .map { it.toModel() }
-            .firstOrNull { it.articleId == articleId && it.status == Reminder.Status.PENDING }
-            ?: return@withLock
-        cancelAlarm(existing)
-        reminderDao.upsert(existing.copy(status = Reminder.Status.CANCELLED).toEntity())
+    suspend fun cancel(articleId: Int) {
+        mutex.withLock {
+            val existing = pending().firstOrNull { it.articleId == articleId } ?: return
+            cancelAlarm(existing)
+            reminderDao.upsert(existing.copy(status = Reminder.Status.CANCELLED).toEntity(dirty = true))
+        }
+        sync()
+    }
+
+    /** Beim Abmelden: die Erinnerungen gehören zu Artikeln des bisherigen Kontos. */
+    suspend fun removeAll() = mutex.withLock {
+        pending().forEach(::cancelAlarm)
+        reminderDao.deleteAll()
+        preferencesStore.setRemindersSynced(false)
     }
 
     /** Wird vom [ReminderBroadcastReceiver] aufgerufen, sobald die Notification gepostet wurde. */
@@ -90,6 +83,98 @@ class ReminderService @Inject constructor(
         val entity = reminderDao.getById(reminderId) ?: return@withLock
         reminderDao.upsert(entity.copy(status = Reminder.Status.FIRED))
     }
+
+    /** Nach Neustart, App-Update oder geänderter Alarm-Berechtigung: alle wartenden Alarme neu planen. */
+    suspend fun rescheduleAll() = mutex.withLock { pending().forEach(::scheduleAlarm) }
+
+    /**
+     * Abgleich mit dem Server. Fehler (offline, abgemeldet) lassen den lokalen Stand stehen,
+     * der nächste Lauf holt das nach.
+     */
+    suspend fun sync() = mutex.withLock {
+        if (!credentialsStore.isConfigured) return@withLock
+        try {
+            // Zuerst die Liste: ein Server ohne die Routen antwortet 404, dann bleibt alles lokal.
+            api.getReminders()
+        } catch (e: HttpException) {
+            if (e.code() == 404) preferencesStore.setRemindersSynced(false)
+            return@withLock
+        } catch (e: IOException) {
+            return@withLock
+        }
+        preferencesStore.setRemindersSynced(true)
+        try {
+            pushChanges()
+            apply(api.getReminders().reminders)
+            preferencesStore.loadReminderTimes(api.getSettings())
+        } catch (e: IOException) {
+            // Nächster Lauf.
+        } catch (e: HttpException) {
+            // Nächster Lauf.
+        }
+    }
+
+    private suspend fun pushChanges() {
+        val now = System.currentTimeMillis()
+        for (entity in reminderDao.getAll().filter { it.dirty }) {
+            val response = when {
+                entity.status == Reminder.Status.CANCELLED -> api.deleteReminder(entity.articleId)
+                // Inzwischen vorbei: der Server nimmt keine Vergangenheit an.
+                entity.triggerAt <= now -> null
+                else -> api.setReminder(entity.articleId, ReminderRequest(entity.triggerAt / 1000))
+            }
+            when {
+                response == null || response.isSuccessful -> reminderDao.upsert(entity.copy(dirty = false))
+                // Artikel gibt es nicht mehr.
+                response.code() == 404 -> {
+                    cancelAlarm(entity.toModel())
+                    reminderDao.upsert(entity.copy(status = Reminder.Status.CANCELLED, dirty = false))
+                }
+            }
+        }
+    }
+
+    private suspend fun apply(remote: List<ServerReminder>) {
+        val entities = reminderDao.getAll()
+        val dirtyArticles = entities.filter { it.dirty }.map { it.articleId }.toSet()
+        val local = entities.filter { it.status == Reminder.Status.PENDING }.associateBy { it.articleId }
+        val now = System.currentTimeMillis()
+
+        for (item in remote) {
+            if (item.articleId in dirtyArticles) continue
+            val triggerAt = item.remindAt * 1000
+            val existing = local[item.articleId]
+            val title = item.title.ifEmpty { item.url }
+            val unchanged = existing != null && existing.triggerAt / 1000 == item.remindAt && existing.articleTitle == title
+            if (unchanged) continue
+            // Vergangenes nicht neu anlegen: es hat hier oder auf einem anderen Gerät schon erinnert.
+            if (triggerAt > now) replace(item.articleId, title, triggerAt, dirty = false)
+        }
+
+        val remoteArticles = remote.map { it.articleId }.toSet()
+        for ((articleId, entity) in local) {
+            if (articleId in remoteArticles || articleId in dirtyArticles) continue
+            cancelAlarm(entity.toModel())
+            reminderDao.upsert(entity.copy(status = Reminder.Status.CANCELLED, dirty = false))
+        }
+    }
+
+    private suspend fun replace(articleId: Int, title: String, triggerAtMillis: Long, dirty: Boolean) {
+        for (old in reminderDao.getAll().filter { it.articleId == articleId }) {
+            if (old.status == Reminder.Status.PENDING) {
+                cancelAlarm(old.toModel())
+                reminderDao.upsert(old.copy(status = Reminder.Status.CANCELLED, dirty = false))
+            } else if (old.dirty) {
+                reminderDao.upsert(old.copy(dirty = false))
+            }
+        }
+        val reminder = Reminder(articleId = articleId, articleTitle = title, triggerAt = triggerAtMillis)
+        scheduleAlarm(reminder)
+        reminderDao.upsert(reminder.toEntity(dirty))
+    }
+
+    private suspend fun pending(): List<Reminder> =
+        reminderDao.getAll().map { it.toModel() }.filter { it.status == Reminder.Status.PENDING }
 
     fun hasNotificationPermission(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -106,9 +191,14 @@ class ReminderService @Inject constructor(
         return true
     }
 
+    /** Ohne die Erlaubnis für exakte Alarme ein ungefährer: er kann deutlich später kommen. */
     private fun scheduleAlarm(reminder: Reminder) {
         val pendingIntent = pendingIntentFor(reminder)
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, pendingIntent)
+        if (canScheduleExactAlarms()) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, pendingIntent)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, pendingIntent)
+        }
     }
 
     private fun cancelAlarm(reminder: Reminder) {

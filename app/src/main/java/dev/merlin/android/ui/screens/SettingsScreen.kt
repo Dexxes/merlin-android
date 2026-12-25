@@ -48,6 +48,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import dev.merlin.android.BuildConfig
 import dev.merlin.android.R
+import dev.merlin.android.models.ReminderTimes
+import dev.merlin.android.ui.components.ReminderTimePickerDialog
+import dev.merlin.android.ui.components.combineTimeKeepDate
+import dev.merlin.android.ui.components.formatReminderTime
 import dev.merlin.android.ui.components.LoginWebViewDialog
 import dev.merlin.android.models.ArticleFilter
 import dev.merlin.android.models.ContentGroup
@@ -93,6 +97,7 @@ fun SettingsScreen(
     val cacheRetentionDays by viewModel.preferencesStore.cacheRetentionDays.collectAsState(initial = 30)
     val developerMode by viewModel.preferencesStore.developerMode.collectAsState(initial = false)
 
+    val reminderTimes by viewModel.preferencesStore.reminderTimes.collectAsState(initial = ReminderTimes())
     var serverUrlInput by remember(nextcloudUrl) { mutableStateOf(nextcloudUrl.ifEmpty { "https://" }) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showClearCacheConfirm by remember { mutableStateOf(false) }
@@ -300,6 +305,20 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
+            // MARK: – Erinnerungen
+            SectionHeader(stringResource(R.string.reminders_settings_title))
+            ReminderTimeRow(R.string.reminders_quick_tonight, reminderTimes.evening) { viewModel.setReminderTimes(reminderTimes.copy(evening = it)) }
+            ReminderTimeRow(R.string.reminders_quick_tomorrow, reminderTimes.morning) { viewModel.setReminderTimes(reminderTimes.copy(morning = it)) }
+            ReminderTimeRow(R.string.reminders_quick_weekend, reminderTimes.weekend) { viewModel.setReminderTimes(reminderTimes.copy(weekend = it)) }
+            ReminderTimeRow(R.string.reminders_quick_nextWeek, reminderTimes.nextWeek) { viewModel.setReminderTimes(reminderTimes.copy(nextWeek = it)) }
+            Text(
+                stringResource(R.string.reminders_settings_footer),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
             // MARK: – Cache
             SectionHeader(stringResource(R.string.settings_cache_sectionHeader))
             SettingsToggleRow(
@@ -406,6 +425,37 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showClearCacheConfirm = false }) { Text(stringResource(R.string.common_cancel)) }
             },
+        )
+    }
+}
+
+/** Eine Uhrzeit der Schnellauswahl ("HH:mm"); Tippen öffnet den Uhrzeit-Dialog. */
+@Composable
+private fun ReminderTimeRow(@StringRes label: Int, time: String, onChange: (String) -> Unit) {
+    var showPicker by remember { mutableStateOf(false) }
+    val parts = time.split(":")
+    val hour = parts.getOrNull(0)?.toIntOrNull() ?: 9
+    val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Text(stringResource(label))
+        OutlinedButton(onClick = { showPicker = true }) {
+            Text(formatReminderTime(combineTimeKeepDate(hour, minute, System.currentTimeMillis())))
+        }
+    }
+    if (showPicker) {
+        ReminderTimePickerDialog(
+            hour = hour,
+            minute = minute,
+            onConfirm = { h, m ->
+                showPicker = false
+                // Locale.ROOT: der Server erwartet lateinische Ziffern.
+                onChange(String.format(java.util.Locale.ROOT, "%02d:%02d", h, m))
+            },
+            onDismiss = { showPicker = false },
         )
     }
 }

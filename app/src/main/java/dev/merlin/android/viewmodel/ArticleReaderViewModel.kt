@@ -439,6 +439,9 @@ class ArticleReaderViewModel @Inject constructor(
     private fun loadReminder() {
         viewModelScope.launch {
             _currentReminder.value = reminderService.reminder(articleId)
+            // Stand anderer Geräte nachholen.
+            reminderService.sync()
+            _currentReminder.value = reminderService.reminder(articleId)
         }
     }
 

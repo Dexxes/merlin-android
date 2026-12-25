@@ -9,6 +9,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.merlin.android.R
+import dev.merlin.android.data.PreferencesStore
+import dev.merlin.android.data.ReminderService
+import dev.merlin.android.data.userMessage
 import dev.merlin.android.models.Tag
 import dev.merlin.android.models.TagTree
 import dev.merlin.android.network.CreateArticleRequest
@@ -75,6 +78,8 @@ class ShareViewModel @Inject constructor(
     private val api: MerlinApi,
     private val credentialsStore: CredentialsStore,
     private val json: Json,
+    private val reminderService: ReminderService,
+    val preferencesStore: PreferencesStore,
 ) : ViewModel() {
 
     enum class Mode { ONBOARDING, EXTRACTING, STAGING, SAVING, UPLOADING, ERROR, RATE_LIMITED }
@@ -314,7 +319,7 @@ class ShareViewModel @Inject constructor(
     // ── Speichern ───────────────────────────────────────────────────────────
 
     /** Äquivalent zu `confirmSave()`. */
-    fun confirmSave(newTagNamesRaw: String) {
+    fun confirmSave(newTagNamesRaw: String, remindAtMillis: Long? = null) {
         val url = _pendingUrl.value
         val hasFiles = _pendingFiles.value.isNotEmpty()
         if (url.isEmpty() && !hasFiles) {
@@ -337,13 +342,23 @@ class ShareViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val allIds = (existing + resolveTagIds(newNames)).toList()
-            if (hasFiles) saveFiles(filesForUpload(), allIds) else saveArticle(url, allIds)
+            if (hasFiles) saveFiles(filesForUpload(), allIds) else saveArticle(url, allIds, remindAtMillis)
         }
     }
 
-    private suspend fun saveArticle(url: String, tagIds: List<Int>) {
+    private suspend fun saveArticle(url: String, tagIds: List<Int>, remindAtMillis: Long?) {
         try {
-            api.createArticle(CreateArticleRequest(url = url, tagIds = tagIds))
+            val article = api.createArticle(CreateArticleRequest(url = url, tagIds = tagIds))
+            if (remindAtMillis != null) {
+                // Scheitert nur die Erinnerung, bleibt der Artikel gespeichert.
+                try {
+                    reminderService.schedule(article.id, article.displayTitle, remindAtMillis)
+                } catch (e: Exception) {
+                    val detail = e.userMessage(context)?.let { "\n$it" } ?: ""
+                    showError(context.getString(R.string.reminders_share_failed) + detail)
+                    return
+                }
+            }
             finish()
         } catch (e: HttpException) {
             when (e.code()) {

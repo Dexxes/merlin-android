@@ -1,6 +1,10 @@
 package dev.merlin.android
 
+import android.Manifest
 import android.content.Intent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import dev.merlin.android.data.ReminderService
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -11,6 +15,7 @@ import dev.merlin.android.ui.theme.LocalSystemBarColors
 import dev.merlin.android.ui.theme.SystemBarColors
 import dev.merlin.android.ui.theme.SystemBarsFrame
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import dev.merlin.android.ui.screens.MerlinSplash
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.SideEffect
@@ -85,6 +90,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var fileShareService: FileShareService
+
+    @Inject
+    lateinit var reminderService: ReminderService
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private var askedForNotifications = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Muss vor super.onCreate() laufen (siehe SplashScreen-API-Doku) – ersetzt das
@@ -271,6 +282,23 @@ class MainActivity : ComponentActivity() {
                 }
               }
               }
+            }
+        }
+    }
+
+    /**
+     * Gleicht beim Öffnen die Erinnerungen ab. Kommen welche von anderen Geräten und fehlt die
+     * Mitteilungs-Erlaubnis, wird einmal danach gefragt, sonst blieben sie stumm.
+     */
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch {
+            reminderService.sync()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !askedForNotifications &&
+                !reminderService.hasNotificationPermission() && reminderService.all().isNotEmpty()
+            ) {
+                askedForNotifications = true
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }

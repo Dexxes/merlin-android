@@ -1,5 +1,6 @@
 package dev.merlin.android.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import dev.merlin.android.models.Reminder
@@ -13,6 +14,8 @@ data class ReminderEntity(
     val triggerAt: Long,
     val status: Reminder.Status,
     val createdAt: Long,
+    /** Änderung noch nicht beim Server (PENDING = setzen, CANCELLED = löschen). */
+    @ColumnInfo(defaultValue = "1") val dirty: Boolean = false,
 )
 
 fun ReminderEntity.toModel() = Reminder(
@@ -24,11 +27,12 @@ fun ReminderEntity.toModel() = Reminder(
     createdAt = createdAt,
 )
 
-fun Reminder.toEntity() = ReminderEntity(
+fun Reminder.toEntity(dirty: Boolean = false) = ReminderEntity(
     id = id,
     articleId = articleId,
     articleTitle = articleTitle,
     triggerAt = triggerAt,
     status = status,
     createdAt = createdAt,
+    dirty = dirty,
 )
