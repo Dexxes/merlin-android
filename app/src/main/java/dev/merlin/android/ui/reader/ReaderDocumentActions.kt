@@ -1,5 +1,6 @@
 package dev.merlin.android.ui.reader
 
+import dev.merlin.android.tts.ReadAloudSpot
 import android.webkit.WebView
 
 /**
@@ -22,6 +23,9 @@ interface ReaderDocumentActions {
      * aufgehoben. `null`, wenn es keine gibt – und immer bei PDFs (wie auf iOS nur Text-Artikel).
      */
     fun quoteSelection(onResult: (String?) -> Unit) = onResult(null)
+
+    /** „Ab hier vorlesen“: Stelle der Auswahl bzw. der angetippten Markierung (nur Text-Artikel). */
+    fun readFromSpot(highlightId: Int?, onResult: (ReadAloudSpot?) -> Unit) = onResult(null)
 
     /** „Im Text zeigen“: zur Markierung springen. */
     fun reveal(highlightId: Int)
@@ -70,6 +74,17 @@ class WebViewDocumentActions(
             // Ergebnis kommt als JSON-Literal (String in Anführungszeichen bzw. `null`).
             val text = runCatching { org.json.JSONTokener(result).nextValue() as? String }.getOrNull()
             onResult(text?.takeIf { it.isNotBlank() })
+        }
+    }
+
+    override fun readFromSpot(highlightId: Int?, onResult: (ReadAloudSpot?) -> Unit) {
+        webView.evaluateJavascript("MerlinReader.readFromSpot ? MerlinReader.readFromSpot($highlightId) : ''") { result ->
+            // JSON-Literal, das selbst ein JSON-Objekt als String enthält.
+            val spot = runCatching {
+                val json = org.json.JSONObject(org.json.JSONTokener(result).nextValue() as String)
+                ReadAloudSpot(json.getString("from"), json.getDouble("pos"))
+            }.getOrNull()
+            onResult(spot)
         }
     }
 

@@ -1,5 +1,7 @@
 package dev.merlin.android.ui.screens
 
+import dev.merlin.android.ui.components.TtsMiniPlayer
+import dev.merlin.android.viewmodel.TtsViewModel
 import android.content.res.Configuration
 import dev.merlin.android.viewmodel.GeniosViewModel
 import dev.merlin.android.ui.genios.GeniosLibraryPickerDialog
@@ -169,6 +171,8 @@ fun ArticleListScreen(
     val activeSwipeKey = remember { mutableStateOf<Any?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val ttsViewModel: TtsViewModel = hiltViewModel()
+    val ttsState by ttsViewModel.state.collectAsState()
 
     // Snackbar mit "Rückgängig"-Action, sobald eine Mutation passiert ist (Android hat keine
     // Shake-Geste, daher ersetzt der Snackbar-Button iOS' Shake-to-Undo).
@@ -350,7 +354,7 @@ fun ArticleListScreen(
                                         start = if (isCardView) 12.dp else 0.dp,
                                         end = if (isCardView) 12.dp else 0.dp,
                                         top = TOP_CHROME_HEIGHT + bannerHeight,
-                                        bottom = DOCK_HEIGHT,
+                                        bottom = DOCK_HEIGHT + if (ttsState.isActive) TTS_PLAYER_HEIGHT else 0.dp,
                                     ),
                                     verticalArrangement = if (isCardView) Arrangement.spacedBy(12.dp) else Arrangement.Top,
                                     modifier = Modifier.fillMaxSize(),
@@ -491,6 +495,15 @@ fun ArticleListScreen(
                     dockModifier = Modifier.tourAnchor(tourAnchors, TourAnchor.DOCK),
                 )
             }
+            if (ttsState.isActive) {
+                TtsMiniPlayer(
+                    state = ttsState,
+                    accentColor = accent,
+                    onOpen = { ttsState.articleId?.let(onArticleClick) },
+                    onTogglePlayPause = ttsViewModel::togglePlayPause,
+                    onStop = ttsViewModel::stop,
+                )
+            }
         }
 
     // App-Tour beim ersten Start (und nach „App-Tour“ im Zahnrad-Menü), wie in ArticleListView.swift.
@@ -624,6 +637,7 @@ fun ArticleListScreen(
 /** Platz, den die schwebenden Knöpfe oben bzw. das Dock unten über der Liste belegen. */
 private val TOP_CHROME_HEIGHT = 58.dp
 private val DOCK_HEIGHT = 76.dp
+private val TTS_PLAYER_HEIGHT = 68.dp
 
 /** Offline- bzw. Fehlerzeile unter den oberen Knöpfen. */
 @Composable

@@ -1165,6 +1165,39 @@ window.MerlinReader = (function() {
     return text;
   }
 
+  // „Ab hier vorlesen“: der Text ab dem ersten markierten Wort bzw. ab der angetippten
+  // Markierung und dessen ungefähre Lage (0 bis 1); der Server sucht die Stelle in seinem
+  // Vorlesetext. Ohne Bildunterschriften und Boxen, die nicht vorgelesen werden. '' = nichts.
+  function readFromSpot(highlightId) {
+    var sel = window.getSelection(), r = null;
+    if (highlightId != null) {
+      var spans = marksOf(highlightId);
+      if (spans.length) { r = document.createRange(); r.selectNodeContents(spans[0]); }
+    } else if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+      r = sel.getRangeAt(0);
+    }
+    if (!r) return '';
+    var w = document.createTreeWalker(contentRoot(), NodeFilter.SHOW_TEXT);
+    var skip = 'figcaption,merlin-support-box,merlin-author-box,script,style,noscript';
+    var text = '', start = -1, n;
+    while ((n = w.nextNode())) {
+      if (n.parentElement && n.parentElement.closest(skip)) continue;
+      if (start < 0) {
+        if (n === r.startContainer) {
+          var o = r.startOffset;
+          while (o > 0 && /[\p{L}\p{N}]/u.test(n.data[o - 1])) o--;
+          start = text.length + o;
+        } else if (r.comparePoint(n, 0) >= 0) {
+          start = text.length;
+        }
+      }
+      text += n.data;
+    }
+    if (start < 0 || !text.slice(start).trim()) return '';
+    if (sel) sel.removeAllRanges();
+    return JSON.stringify({ from: text.slice(start, start + 200), pos: start / text.length });
+  }
+
   // „Im Text zeigen“ aus dem Kommentar-Sheet.
   function reveal(id) {
     var spans = marksOf(id);
@@ -1283,6 +1316,7 @@ window.MerlinReader = (function() {
     createHighlightFromSelection: createHighlightFromSelection,
     commentFromSelection: commentFromSelection,
     quoteSelection: quoteSelection,
+    readFromSpot: readFromSpot,
     reveal: reveal
   };
 })();

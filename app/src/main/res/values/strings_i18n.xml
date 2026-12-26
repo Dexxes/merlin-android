@@ -329,6 +329,7 @@
     <string name="articleReader_sideMenu_openInBrowser">"Open in Browser"</string>
     <string name="articleReader_sideMenu_openViaArchive">"Open via archive.ph"</string>
     <string name="articleReader_sideMenu_publicLink">"Create Public Link"</string>
+    <string name="articleReader_sideMenu_readFromHere">"Read from here"</string>
     <string name="articleReader_sideMenu_removeFavorite">"Remove from Favorites"</string>
     <string name="articleReader_sideMenu_reportArticle">"Report Article…"</string>
     <string name="articleReader_sideMenu_setReminder">"Set Reminder…"</string>

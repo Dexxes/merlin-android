@@ -1,5 +1,6 @@
 package dev.merlin.android
 
+import dev.merlin.android.tts.TtsController
 import android.Manifest
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -94,6 +95,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var reminderService: ReminderService
 
+    @Inject
+    lateinit var ttsController: TtsController
+
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private var askedForNotifications = false
 
@@ -155,7 +159,11 @@ class MainActivity : ComponentActivity() {
 
                 // Abgemeldet → das ArticlesViewModel der alten "list"-Route nicht weiter referenzieren.
                 LaunchedEffect(isConfigured) {
-                    if (!isConfigured) splashGate.viewModel = null
+                    if (!isConfigured) {
+                        splashGate.viewModel = null
+                        // Abgemeldet: nichts vom alten Konto weiter vorlesen.
+                        ttsController.stop()
+                    }
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -170,7 +178,9 @@ class MainActivity : ComponentActivity() {
                             val pendingArticleId by appNavigator.articleIdToOpen.collectAsState()
                             LaunchedEffect(pendingArticleId) {
                                 val id = pendingArticleId ?: return@LaunchedEffect
-                                navController.navigate("reader/$id")
+                                // Tipp auf die Vorlese-Benachrichtigung bei schon offenem Artikel.
+                                val shownId = navController.currentBackStackEntry?.arguments?.getInt("articleId")
+                                if (shownId != id) navController.navigate("reader/$id")
                                 appNavigator.consume()
                             }
 

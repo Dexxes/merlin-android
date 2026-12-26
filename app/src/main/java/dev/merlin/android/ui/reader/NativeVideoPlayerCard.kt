@@ -1,5 +1,6 @@
 package dev.merlin.android.ui.reader
 
+import androidx.media3.common.AudioAttributes
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import androidx.media3.common.Player
@@ -106,7 +107,15 @@ fun NativeVideoPlayerCard(
     // Ein einziger ExoPlayer wird zwischen Inline- und Vollbild-`PlayerView` geteilt (siehe
     // `NativeVideoFullScreenView`-Kommentar im iOS-Original zum selben Muster mit `AVPlayer`),
     // damit Wiedergabeposition/-status beim Auf-/Zuklappen erhalten bleiben.
-    val player = remember(articleId) { ExoPlayer.Builder(context).build() }
+    // Mit Audiofokus: der Ton des Videos pausiert das Vorlesen und umgekehrt.
+    val player = remember(articleId) {
+        ExoPlayer.Builder(context)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                true,
+            )
+            .build()
+    }
 
     // Stand merken; erst nach dem Tipp aufs Cover, damit ein bloß geladener Player nichts überschreibt.
     fun persist(flush: Boolean) {

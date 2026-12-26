@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- "Read from here": select a word (or tap a highlight) in an article and tap the
+  new button next to "Quote card" to have it read aloud from there. Needs a server
+  with the matching merlin-nextcloud change; older servers start at the beginning.
+
 ### Changed
 - No more side menus, as on iOS: the article list has floating buttons at the top
   (tag filter, reminders, settings, search, add) and a floating dock at the bottom
@@ -18,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   reader already does.
 
 ### Added
+- Read aloud, as on iOS: "Read Aloud" in the reader's "…" menu plays the article
+  as spoken by the server's voice (Merlin server or merlin-nextcloud with the TTS
+  daemon). A small player sits at the reader's dock and, as a mini player, at the
+  bottom of the list. Playback continues with the screen off; the notification
+  offers play/pause and stop.
 - "Hide archived" as the first item of the gear menu while a tag is open. It
   replaces the eye button there, and the choice is remembered.
 - Card view shows two columns in landscape, on phones and tablets.
