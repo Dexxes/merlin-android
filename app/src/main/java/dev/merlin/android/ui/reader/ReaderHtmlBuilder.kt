@@ -512,9 +512,9 @@ object ReaderHtmlBuilder {
             .merlin-poster-steps { height: ${stepsHeight}px; background: $stepsGradient; }
             /* Unten liegt die Bottom-Bar (bzw. Freihand-Leiste) als Overlay über der WebView und
                blendet am Artikelende immer ein: Ihre Höhe kommt als --merlin-bottom-bar aus
-               ArticleReaderScreen (CSS-px = dp), 54px ist die feste Leistenhöhe bis dahin. Ohne
+               ArticleReaderScreen (CSS-px = dp), 70px (Dock samt Abstand) gilt bis dahin. Ohne
                diesen Abstand war die Quellenangabe am Ende halb verdeckt. */
-            #merlin-content { padding: 16px 20px calc(40px + var(--merlin-bottom-bar, 54px)); }
+            #merlin-content { padding: 16px 20px calc(40px + var(--merlin-bottom-bar, 70px)); }
             .merlin-leads-hero #merlin-content { padding-top: 0; }
             /* Erstes Element direkt unter dem Header bekommt keinen eigenen Top-Margin. */
             #merlin-content > *:first-child { margin-top: 0; }

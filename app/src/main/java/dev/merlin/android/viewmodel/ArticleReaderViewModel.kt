@@ -279,10 +279,6 @@ class ArticleReaderViewModel @Inject constructor(
     val progressEdge: StateFlow<ProgressEdge> = preferencesStore.progressEdge
         .stateIn(viewModelScope, SharingStarted.Eagerly, ProgressEdge.LEFT)
 
-    /** Freihand-Lesemodus: Button in der Bottom-Bar zeigen (Schalter im Erscheinungsbild-Sheet). */
-    val handsFreeButton: StateFlow<Boolean> = preferencesStore.readerHandsFreeButton
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
     /** Zuletzt gewählte Slider-Stellung des Freihand-Lesemodus (0…1). */
     suspend fun handsFreeSpeed(): Float = preferencesStore.readerHandsFreeSpeed.first().toFloat()
 
@@ -290,9 +286,6 @@ class ArticleReaderViewModel @Inject constructor(
         viewModelScope.launch { preferencesStore.setReaderHandsFreeSpeed(value.toDouble()) }
     }
 
-    fun setHandsFreeButton(enabled: Boolean) {
-        viewModelScope.launch { preferencesStore.setReaderHandsFreeButton(enabled) }
-    }
 
     /** Zitat-Tafel: Knopf an der Markierungsleiste zeigen (Schalter im Erscheinungsbild-Sheet). */
     val quoteMode: StateFlow<Boolean> = preferencesStore.readerQuoteMode

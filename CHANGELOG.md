@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- No more side menus, as on iOS: the article list has floating buttons at the top
+  (tag filter, reminders, settings, search, add) and a floating dock at the bottom
+  (text, video, audio, files, view menu, tags). The reader has a floating dock with
+  back, archive, share and "…", and a fan button in landscape on phones.
+- Hands-free reading now starts from the "…" menu; the button setting under
+  Appearance is gone.
+- The article list hides the Android navigation bar while you scroll down, as the
+  reader already does.
+
 ### Added
 - "Search on Genios" button on articles that are behind a paywall, for newspapers
   and magazines that public libraries offer through GENIOS, as on iOS and the web. It sits
