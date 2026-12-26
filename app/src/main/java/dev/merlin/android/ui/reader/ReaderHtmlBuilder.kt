@@ -1198,7 +1198,13 @@ window.MerlinReader = (function() {
       var imgs = Array.prototype.slice.call(document.querySelectorAll('img')).filter(function(i) { return !i.closest(notLightbox); });
       var index = imgs.indexOf(img);
       var srcs = imgs.map(function(i) { return i.src; });
-      MerlinHighlightBridge.onImageTap(JSON.stringify({ index: index, srcs: srcs }));
+      // Bildunterschrift (inkl. Bildquelle) der umgebenden <figure>, sonst leer.
+      var captions = imgs.map(function(i) {
+        var fig = i.closest('figure');
+        var cap = fig && fig.querySelector('figcaption');
+        return cap ? cap.innerText.trim() : '';
+      });
+      MerlinHighlightBridge.onImageTap(JSON.stringify({ index: index, srcs: srcs, captions: captions }));
     }
   });
 

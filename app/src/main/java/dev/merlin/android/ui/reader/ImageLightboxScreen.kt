@@ -4,15 +4,20 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
@@ -36,6 +41,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -52,7 +58,12 @@ import kotlinx.coroutines.launch
  * Äquivalent zu `LightboxState`/`ImageLightboxView.swift`, getriggert vom
  * `imageTap`-JS-Event im Reader ([ReaderJsBridge.onImageTap]).
  */
-data class LightboxState(val initialIndex: Int, val imageURLs: List<String>)
+data class LightboxState(
+    val initialIndex: Int,
+    val imageURLs: List<String>,
+    /** Bildunterschrift je Bild (parallel zu [imageURLs], leer = keine). */
+    val captions: List<String> = emptyList(),
+)
 
 private const val PAGE_MULTIPLIER = 500
 
@@ -182,16 +193,41 @@ private fun LightboxContent(state: LightboxState, onDismiss: () -> Unit, imageLo
             )
         }
 
-        if (imageCount > 1) {
-            val visibleIndex = ((pagerState.currentPage % imageCount) + imageCount) % imageCount
-            Text(
-                "${visibleIndex + 1} / $imageCount",
-                color = Color.White.copy(alpha = 0.7f),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 28.dp),
-            )
+        // Bildunterschrift und Seitenzähler unten; die Unterschrift ruht beim Zoomen.
+        val visibleIndex = ((pagerState.currentPage % imageCount) + imageCount) % imageCount
+        val caption = state.captions.getOrNull(visibleIndex).orEmpty()
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        ) {
+            if (caption.isNotEmpty() && !isZoomed) {
+                // Lange Bildunterschriften sind gekürzt; Antippen zeigt sie ganz.
+                var expanded by remember(visibleIndex) { mutableStateOf(false) }
+                Text(
+                    caption,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = if (expanded) Int.MAX_VALUE else 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .graphicsLayer { alpha = backdropAlpha }
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                        .clickable { expanded = !expanded }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
+            if (imageCount > 1) {
+                Text(
+                    "${visibleIndex + 1} / $imageCount",
+                    color = Color.White.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
         }
     }
 }

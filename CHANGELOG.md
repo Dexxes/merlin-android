@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   reader already does.
 
 ### Added
+- The full-screen image viewer shows the image caption and credit. Long captions
+  are shortened; tap to read them in full.
 - "Search on Genios" button on articles that are behind a paywall, for newspapers
   and magazines that public libraries offer through GENIOS, as on iOS and the web. It sits
   centred below the title image and appears

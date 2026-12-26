@@ -77,7 +77,7 @@ fun ReaderWebView(
     initialScrollProgress: Float,
     onCreateHighlight: (HighlightCreate) -> Unit,
     onHighlightTap: (Int, ReaderJsBridge.SelectionRect?) -> Unit,
-    onImageTap: (index: Int, srcs: List<String>) -> Unit,
+    onImageTap: (index: Int, srcs: List<String>, captions: List<String>) -> Unit,
     onSelectionChanged: (ReaderJsBridge.SelectionRect?) -> Unit,
     onInfoPopover: (ReaderJsBridge.InfoPopover) -> Unit,
     onScrollPositionChanged: (progress: Float) -> Unit,
