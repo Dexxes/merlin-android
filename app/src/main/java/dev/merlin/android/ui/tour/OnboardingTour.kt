@@ -1,5 +1,6 @@
 package dev.merlin.android.ui.tour
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BorderColor
@@ -64,6 +66,7 @@ import androidx.compose.material.icons.filled.NotificationAdd
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwipeLeft
@@ -196,11 +199,13 @@ private data class TourStep(
     val listViewOnly: Boolean = false,
     /** Auswahl der Akzentfarbe in der Karte (letzter Schritt). */
     val showsAccentPicker: Boolean = false,
-    /** Die anderen Merlin-Apps (Web, Thunderbird, …) in der Karte. */
+    /** Die anderen Merlin-Apps (Web, Browser-Erweiterungen, Thunderbird) in der Karte. */
     val showsCrossPromo: Boolean = false,
+    /** Frage nach dem Bibliotheksausweis (Genios). */
+    val showsGeniosChooser: Boolean = false,
 )
 
-private fun tourSteps(isCardView: Boolean): List<TourStep> = listOf(
+private fun tourSteps(isCardView: Boolean, showGenios: Boolean): List<TourStep> = listOf(
     TourStep(Icons.Filled.WavingHand, R.string.onboarding_step1_title, R.string.onboarding_step1_body, TourPhase.LIST, null),
     TourStep(Icons.Filled.AddCircleOutline, R.string.onboarding_step2_title, R.string.onboarding_step2_body, TourPhase.LIST, TourAnchor.PLUS_BUTTON, circularSpotlight = true),
     TourStep(Icons.Filled.Menu, R.string.onboarding_step3_title, R.string.android_onboarding_navigationMenu_body, TourPhase.LIST_DRAWER, TourAnchor.LIST_DRAWER),
@@ -216,7 +221,8 @@ private fun tourSteps(isCardView: Boolean): List<TourStep> = listOf(
     TourStep(Icons.AutoMirrored.Filled.Undo, R.string.android_onboarding_undo_title, R.string.android_onboarding_undo_body, TourPhase.UNDO, TourAnchor.DEMO_UNDO_SNACKBAR),
     TourStep(Icons.Filled.Devices, R.string.onboarding_crossPromo_title, R.string.onboarding_crossPromo_body, TourPhase.LIST, null, showsCrossPromo = true),
     TourStep(Icons.Filled.Palette, R.string.onboarding_accentColor_title, R.string.onboarding_accentColor_body, TourPhase.LIST, null, showsAccentPicker = true),
-).filter { !(isCardView && it.listViewOnly) }
+    TourStep(Icons.Filled.AccountBalance, R.string.onboarding_genios_title, R.string.genios_hint, TourPhase.LIST, null, showsGeniosChooser = true),
+).filter { !(isCardView && it.listViewOnly) && (showGenios || !it.showsGeniosChooser) }
 
 /** Positionen der hervorhebbaren Elemente, in Root-Koordinaten. */
 class TourAnchors {
@@ -254,10 +260,16 @@ fun OnboardingTourOverlay(
     onAccentColorCommit: () -> Unit,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Nur, wenn der Server eine Bibliotheksliste hat. */
+    showGenios: Boolean = false,
+    geniosLibraryNames: List<String> = emptyList(),
+    onChooseGeniosLibrary: () -> Unit = {},
+    onGeniosAsked: () -> Unit = {},
 ) {
     // Beim Öffnen festhalten, damit sich die Schrittzahl nicht verschiebt, wenn jemand während
     // der Tour (theoretisch) die Ansicht wechselt.
-    val steps = remember { tourSteps(isCardView) }
+    // Die Bibliotheksliste kann erst nach dem Start der Tour eintreffen, ihr Schritt steht am Ende.
+    val steps = remember(showGenios) { tourSteps(isCardView, showGenios) }
     var stepIndex by rememberSaveable { mutableIntStateOf(0) }
     val index = stepIndex.coerceIn(0, steps.lastIndex)
     val step = steps[index]
@@ -267,6 +279,7 @@ fun OnboardingTourOverlay(
 
     fun finish() {
         if (accentChanged) onAccentColorCommit()
+        if (step.showsGeniosChooser) onGeniosAsked()
         onFinish()
     }
 
@@ -371,6 +384,8 @@ fun OnboardingTourOverlay(
                 },
                 webUrl = webUrl,
                 maxCardHeight = cardMaxHeight,
+                geniosLibraryNames = geniosLibraryNames,
+                onChooseGeniosLibrary = onChooseGeniosLibrary,
             )
         }
     }
@@ -388,6 +403,8 @@ private fun TourCard(
     onPickAccent: (String) -> Unit,
     webUrl: String?,
     maxCardHeight: Dp,
+    geniosLibraryNames: List<String>,
+    onChooseGeniosLibrary: () -> Unit,
 ) {
     val step = steps[index]
     val isLast = index == steps.lastIndex
@@ -464,6 +481,19 @@ private fun TourCard(
                 if (step.showsCrossPromo) {
                     CrossPromoList(webUrl, accent, Modifier.padding(bottom = 24.dp))
                 }
+                if (step.showsGeniosChooser) {
+                    geniosLibraryNames.forEach {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    OutlinedButton(
+                        onClick = onChooseGeniosLibrary,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        modifier = Modifier.padding(bottom = 24.dp),
+                    ) {
+                        Text(stringResource(R.string.onboarding_genios_choose))
+                    }
+
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -508,11 +538,13 @@ private fun TourCard(
 // MARK: – Andere Merlin-Apps
 
 /**
- * Store-Seiten der anderen Merlin-Apps. Nur, was es öffentlich gibt: Die Firefox-Erweiterung ist
- * noch nicht gelistet, Chrome unveröffentlicht. iOS wird hier bewusst nicht genannt (Store-Regeln
- * zu anderen Mobilplattformen).
+ * Store-Seiten der Erweiterungen. Firefox steht ohne Link in der Liste, weil die Erweiterung noch
+ * nicht öffentlich auf AMO gelistet ist. iOS wird hier bewusst nicht genannt (Store-Regeln zu
+ * anderen Mobilplattformen).
  */
 private const val THUNDERBIRD_ADDON_URL = "https://addons.thunderbird.net/thunderbird/addon/merlin/"
+private const val EDGE_ADDON_URL =
+    "https://microsoftedge.microsoft.com/addons/detail/merlin-leseliste/lmjhhgkmajnifnbjpoadmholldfafhjg"
 
 /**
  * Die anderen Merlin-Apps, je Zeile Nutzen und Aktion. Die Web-Oberfläche öffnet sich direkt;
@@ -531,17 +563,32 @@ private fun CrossPromoList(webUrl: String?, accent: Color, modifier: Modifier = 
                 }
             }
         }
+        // Ohne Aktion, solange es keine öffentliche Store-Seite gibt.
+        CrossPromoRow(Icons.Filled.Extension, stringResource(R.string.onboarding_crossPromo_firefox), accent = accent)
+        CrossPromoRow(Icons.Filled.Extension, stringResource(R.string.onboarding_crossPromo_edge), shareTitle, accent) {
+            shareLink(context, EDGE_ADDON_URL, shareTitle)
+        }
         CrossPromoRow(Icons.Filled.Email, stringResource(R.string.onboarding_crossPromo_thunderbird), shareTitle, accent) {
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, THUNDERBIRD_ADDON_URL)
-            runCatching {
-                context.startActivity(Intent.createChooser(send, shareTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
+            shareLink(context, THUNDERBIRD_ADDON_URL, shareTitle)
         }
     }
 }
 
+private fun shareLink(context: Context, url: String, title: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
+    runCatching {
+        context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
 @Composable
-private fun CrossPromoRow(icon: ImageVector, text: String, action: String, accent: Color, onClick: () -> Unit) {
+private fun CrossPromoRow(
+    icon: ImageVector,
+    text: String,
+    action: String? = null,
+    accent: Color,
+    onClick: () -> Unit = {},
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -557,13 +604,15 @@ private fun CrossPromoRow(icon: ImageVector, text: String, action: String, accen
             color = Color.White.copy(alpha = 0.9f),
             modifier = Modifier.weight(1f),
         )
-        Button(
-            onClick = onClick,
-            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent)),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            modifier = Modifier.heightIn(min = 32.dp),
-        ) {
-            Text(action, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        if (action != null) {
+            Button(
+                onClick = onClick,
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 32.dp),
+            ) {
+                Text(action, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

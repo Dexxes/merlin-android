@@ -1,6 +1,7 @@
 package dev.merlin.android.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -10,8 +11,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.merlin.android.models.InlineMediaPosition
 import dev.merlin.android.models.ArticleFilter
 import dev.merlin.android.models.ProgressEdge
+import dev.merlin.android.models.ReminderTimes
 import dev.merlin.android.models.Tag
 import dev.merlin.android.models.ReaderFont
 import dev.merlin.android.models.ReaderTheme
@@ -58,6 +61,11 @@ class PreferencesStore @Inject constructor(
         val PREFETCH_WIFI_ONLY = booleanPreferencesKey("prefetch_images_wifi_only")
         val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
         val IS_CARD_VIEW = booleanPreferencesKey("is_card_view")
+        val REMINDER_EVENING = stringPreferencesKey("reminder_evening_time")
+        val REMINDER_MORNING = stringPreferencesKey("reminder_morning_time")
+        val REMINDER_WEEKEND = stringPreferencesKey("reminder_weekend_time")
+        val REMINDER_NEXT_WEEK = stringPreferencesKey("reminder_next_week_time")
+        val REMINDERS_SYNCED = booleanPreferencesKey("reminders_synced")
         val TOUR_DONE = booleanPreferencesKey("tour_done")
         val EXCLUDED_TAG_IDS = stringPreferencesKey("excluded_tag_ids")
         val EXPANDED_TAG_IDS = stringPreferencesKey("expanded_tag_ids")
@@ -276,9 +284,21 @@ class PreferencesStore @Inject constructor(
         it[progressTsKey(articleId)] = updatedAt
     }
 
+    // Stände der Player mitten im Text, je Artikel als JSON {Medien-URL: Stand}.
+    private fun inlineMediaKey(articleId: Int) = stringPreferencesKey("media_$articleId")
+
+    suspend fun savedInlineMediaPositions(articleId: Int): Map<String, InlineMediaPosition> =
+        dataStore.data.first()[inlineMediaKey(articleId)]
+            ?.let { runCatching { json.decodeFromString<Map<String, InlineMediaPosition>>(it) }.getOrNull() }
+            ?: emptyMap()
+
+    suspend fun saveInlineMediaPositions(articleId: Int, positions: Map<String, InlineMediaPosition>) = dataStore.edit {
+        it[inlineMediaKey(articleId)] = json.encodeToString(positions)
+    }
+
     suspend fun clearReadingPositions() = dataStore.edit { prefs ->
         val toRemove = prefs.asMap().keys.filter {
-            it.name.startsWith("pos_") || it.name.startsWith("pct_") || it.name.startsWith("pctts_")
+            it.name.startsWith("pos_") || it.name.startsWith("pct_") || it.name.startsWith("pctts_") || it.name.startsWith("media_")
         }
         toRemove.forEach { prefs.remove(it) }
     }
@@ -302,6 +322,44 @@ class PreferencesStore @Inject constructor(
     suspend fun clearCachedListMeta() = dataStore.edit {
         it.remove(Keys.CACHED_COUNTS)
         it.remove(Keys.CACHED_TAGS)
+    }
+
+    // MARK: – Erinnerungen
+
+    val reminderTimes: Flow<ReminderTimes> = dataStore.data.map { it.reminderTimes() }
+
+    suspend fun setReminderTimes(value: ReminderTimes) = dataStore.edit {
+        it[Keys.REMINDER_EVENING] = value.evening
+        it[Keys.REMINDER_MORNING] = value.morning
+        it[Keys.REMINDER_WEEKEND] = value.weekend
+        it[Keys.REMINDER_NEXT_WEEK] = value.nextWeek
+    }
+
+    /** Nur die Uhrzeiten aus den Server-Settings übernehmen (leer = älterer Server). */
+    suspend fun loadReminderTimes(settings: Settings) {
+        dataStore.edit { it.applyReminderTimes(settings) }
+    }
+
+    /** Ob der Server Erinnerungen abgleicht; steuert den Hinweis bei kurzfristigen Erinnerungen. */
+    val remindersSynced: Flow<Boolean> = dataStore.data.map { it[Keys.REMINDERS_SYNCED] ?: false }
+
+    suspend fun setRemindersSynced(value: Boolean) = dataStore.edit { it[Keys.REMINDERS_SYNCED] = value }
+
+    private fun Preferences.reminderTimes(): ReminderTimes {
+        val defaults = ReminderTimes()
+        return ReminderTimes(
+            evening = this[Keys.REMINDER_EVENING] ?: defaults.evening,
+            morning = this[Keys.REMINDER_MORNING] ?: defaults.morning,
+            weekend = this[Keys.REMINDER_WEEKEND] ?: defaults.weekend,
+            nextWeek = this[Keys.REMINDER_NEXT_WEEK] ?: defaults.nextWeek,
+        )
+    }
+
+    private fun MutablePreferences.applyReminderTimes(settings: Settings) {
+        if (settings.reminderEveningTime.isNotEmpty()) this[Keys.REMINDER_EVENING] = settings.reminderEveningTime
+        if (settings.reminderMorningTime.isNotEmpty()) this[Keys.REMINDER_MORNING] = settings.reminderMorningTime
+        if (settings.reminderWeekendTime.isNotEmpty()) this[Keys.REMINDER_WEEKEND] = settings.reminderWeekendTime
+        if (settings.reminderNextWeekTime.isNotEmpty()) this[Keys.REMINDER_NEXT_WEEK] = settings.reminderNextWeekTime
     }
 
     // MARK: – Server-Sync
@@ -330,6 +388,7 @@ class PreferencesStore @Inject constructor(
             // Server gewinnt explizit auch hier: ein leerer Wert (URL gelöscht) muss
             // den lokalen Cache überschreiben, sonst bliebe ein veralteter Wert stehen.
             prefs[Keys.REPORT_BACKEND_URL] = settings.reportBackendUrl
+            prefs.applyReminderTimes(settings)
         }
     }
 
@@ -354,6 +413,10 @@ class PreferencesStore @Inject constructor(
             // gesendet (encodeDefaults = true in NetworkModule.kt) und so die vom
             // Web-UI gesetzte reportBackendUrl bei jedem Sync serverseitig leeren.
             reportBackendUrl = prefs[Keys.REPORT_BACKEND_URL] ?: "",
+            reminderEveningTime = prefs.reminderTimes().evening,
+            reminderMorningTime = prefs.reminderTimes().morning,
+            reminderWeekendTime = prefs.reminderTimes().weekend,
+            reminderNextWeekTime = prefs.reminderTimes().nextWeek,
         )
     }
 }

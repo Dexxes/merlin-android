@@ -19,6 +19,7 @@ object DatabaseModule {
         Room.databaseBuilder(context, AppDatabase::class.java, "merlin.db")
             // Pre-Release, keine produktiven Installationen mit altem Schema –
             // destruktiver Fallback statt Migrationscode für v1 → v2 (Reminders).
+            .addMigrations(MIGRATION_5_6)
             .fallbackToDestructiveMigration()
             .build()
 

@@ -9,10 +9,14 @@ import dev.merlin.android.R
 import dev.merlin.android.auth.LoginFlowService
 import dev.merlin.android.auth.loginErrorMessage
 import dev.merlin.android.data.ArticleCacheService
+import dev.merlin.android.data.GeniosLibraryStore
 import dev.merlin.android.data.HighlightCacheService
 import dev.merlin.android.data.ImageCacheService
+import dev.merlin.android.data.MediaPositionStore
 import dev.merlin.android.data.PdfCacheService
 import dev.merlin.android.data.PreferencesStore
+import dev.merlin.android.data.ReminderService
+import dev.merlin.android.models.ReminderTimes
 import dev.merlin.android.data.SettingsSyncQueue
 import dev.merlin.android.data.userMessage
 import dev.merlin.android.models.ArticleFilter
@@ -51,12 +55,15 @@ class SettingsViewModel @Inject constructor(
     val preferencesStore: PreferencesStore,
     private val credentialsStore: CredentialsStore,
     private val api: MerlinApi,
+    private val geniosLibraryStore: GeniosLibraryStore,
     private val loginFlowService: LoginFlowService,
     private val articleCacheService: ArticleCacheService,
     private val imageCacheService: ImageCacheService,
     private val pdfCacheService: PdfCacheService,
     private val highlightCacheService: HighlightCacheService,
     private val settingsSyncQueue: SettingsSyncQueue,
+    private val mediaPositionStore: MediaPositionStore,
+    private val reminderService: ReminderService,
 ) : ViewModel() {
 
     /** Äquivalent zu `SettingsView.TestResult` (Swift-Enum). */
@@ -166,7 +173,11 @@ class SettingsViewModel @Inject constructor(
         cancelLogin()
         clearLoginWebSession()
         credentialsStore.clearCredentials()
-        viewModelScope.launch { preferencesStore.clearCachedListMeta() }
+        geniosLibraryStore.clear()
+        viewModelScope.launch {
+            preferencesStore.clearCachedListMeta()
+            reminderService.removeAll()
+        }
         refreshAccountInfo()
         _testResult.value = null
     }
@@ -191,6 +202,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setDefaultFilter(value: ArticleFilter) = viewModelScope.launch {
         preferencesStore.setDefaultFilter(value)
+        syncPreferences()
+    }
+
+    fun setReminderTimes(value: ReminderTimes) = viewModelScope.launch {
+        preferencesStore.setReminderTimes(value)
         syncPreferences()
     }
 
@@ -248,12 +264,15 @@ class SettingsViewModel @Inject constructor(
     fun clearCache() {
         viewModelScope.launch {
             preferencesStore.clearReadingPositions()
+            mediaPositionStore.clear()
             preferencesStore.clearCachedListMeta()
             articleCacheService.clear()
             imageCacheService.clear()
             pdfCacheService.clear()
             highlightCacheService.clear()
+            reminderService.removeAll()
             credentialsStore.clearCredentials()
+            geniosLibraryStore.clear()
             refreshAccountInfo()
             _cacheCleared.value = true
         }

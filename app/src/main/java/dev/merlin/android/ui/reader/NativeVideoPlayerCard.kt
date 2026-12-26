@@ -1,5 +1,13 @@
 package dev.merlin.android.ui.reader
 
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+import androidx.media3.common.Player
+import androidx.media3.common.C
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -99,8 +107,43 @@ fun NativeVideoPlayerCard(
     // `NativeVideoFullScreenView`-Kommentar im iOS-Original zum selben Muster mit `AVPlayer`),
     // damit Wiedergabeposition/-status beim Auf-/Zuklappen erhalten bleiben.
     val player = remember(articleId) { ExoPlayer.Builder(context).build() }
+
+    // Stand merken; erst nach dem Tipp aufs Cover, damit ein bloß geladener Player nichts überschreibt.
+    fun persist(flush: Boolean) {
+        val ended = player.playbackState == Player.STATE_ENDED
+        if (showCover || (!ended && player.playbackState != Player.STATE_READY)) return
+        val duration = if (player.duration == C.TIME_UNSET) 0.0 else player.duration / 1000.0
+        viewModel.saveMediaPosition(if (ended) 0.0 else player.currentPosition / 1000.0, duration, flush)
+    }
+
     DisposableEffect(player) {
-        onDispose { player.release() }
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) persist(flush = true)
+            }
+
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) persist(flush = false)
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            persist(flush = true)
+            viewModel.flushMediaPosition()
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    LaunchedEffect(player) {
+        var last = 0L
+        while (true) {
+            delay(1_000)
+            if (player.isPlaying && abs(player.currentPosition - last) >= 5_000) {
+                last = player.currentPosition
+                persist(flush = false)
+            }
+        }
     }
 
     LaunchedEffect(articleId) {
@@ -159,7 +202,8 @@ fun NativeVideoPlayerCard(
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(10.dp)),
         ) {
-            AndroidView(
+            // Den Player gibt es erst nach dem Tipp aufs Play-Overlay.
+            if (!showCover) AndroidView(
                 factory = { PlayerView(it).apply { useController = true } },
                 // Nur EIN `PlayerView` darf den geteilten `player` gleichzeitig halten – sonst
                 // reißen sich Inline- und Vollbild-Ansicht bei jeder Recomposition gegenseitig die
@@ -181,6 +225,28 @@ fun NativeVideoPlayerCard(
                 } else {
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black))
                 }
+                val resumeAt = remember(articleId, selectedIndex) { viewModel.mediaPosition() }
+                fun start() {
+                    val position = viewModel.mediaPosition()
+                    if (position > 1) player.seekTo((position * 1000).toLong())
+                    showCover = false
+                    player.play()
+                }
+                // Wie beim Audio-Player in der iOS-App: zeigt vor dem Start, wo es weitergeht.
+                if (resumeAt > 1) {
+                    Text(
+                        stringResource(R.string.audioPlayer_resumeAt, formatPosition(resumeAt)),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .offset(y = 44.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                            .clickable { start() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
                 Icon(
                     Icons.Filled.PlayCircle,
                     contentDescription = null,
@@ -188,10 +254,7 @@ fun NativeVideoPlayerCard(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .size(54.dp)
-                        .clickable {
-                            showCover = false
-                            player.play()
-                        },
+                        .clickable { start() },
                 )
             } else {
                 // Vollbild-Umschalter erst sichtbar, sobald die Wiedergabe begonnen hat - auf dem
@@ -215,6 +278,7 @@ fun NativeVideoPlayerCard(
                         DropdownMenuItem(
                             text = { Text(variant.label) },
                             onClick = {
+                                persist(flush = false)
                                 selectedIndex = index
                                 showVariantMenu = false
                             },
@@ -249,4 +313,10 @@ fun NativeVideoPlayerCard(
             }
         }
     }
+}
+
+private fun formatPosition(seconds: Double): String {
+    val total = seconds.toInt()
+    val (h, m, s) = Triple(total / 3600, total % 3600 / 60, total % 60)
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }

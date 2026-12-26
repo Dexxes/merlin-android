@@ -1,20 +1,34 @@
 package dev.merlin.android.ui.screens
 
+import dev.merlin.android.viewmodel.GeniosViewModel
+import dev.merlin.android.ui.genios.GeniosLibraryPickerDialog
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Menu
@@ -38,6 +52,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -51,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -213,6 +229,10 @@ fun ArticleListScreen(
     val readerHandsFreeButton by viewModel.readerHandsFreeButton.collectAsState()
     val tourAnchors = rememberTourAnchors()
 
+    // Scroll-Position der gerade sichtbaren Liste, für den Nach-oben-Knopf. Der Zustand selbst
+    // entsteht bei der Liste, damit er wie bisher mit ihr verschwindet.
+    var visibleListState by remember { mutableStateOf<LazyListState?>(null) }
+
     Box(Modifier.fillMaxSize()) {
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -351,6 +371,8 @@ fun ArticleListScreen(
                     colors = TopAppBarDefaults.centerAlignedTopAppBarColors(),
                 )
             },
+            // Im FAB-Slot, damit die Snackbar („Rückgängig“) den Knopf nicht verdeckt.
+            floatingActionButton = { ScrollToTopButton(visibleListState, isCardView) },
             snackbarHost = {
                 SnackbarHost(snackbarHostState) { data ->
                     Snackbar(snackbarData = data)
@@ -425,7 +447,13 @@ fun ArticleListScreen(
                                 )
                             }
                             else -> {
+                                val listState = rememberLazyListState()
+                                DisposableEffect(listState) {
+                                    visibleListState = listState
+                                    onDispose { if (visibleListState === listState) visibleListState = null }
+                                }
                                 LazyColumn(
+                                    state = listState,
                                     contentPadding = if (isCardView) PaddingValues(horizontal = 12.dp, vertical = 6.dp) else PaddingValues(0.dp),
                                     verticalArrangement = if (isCardView) Arrangement.spacedBy(12.dp) else Arrangement.Top,
                                     modifier = Modifier.fillMaxSize(),
@@ -502,7 +530,19 @@ fun ArticleListScreen(
 
     // App-Tour beim ersten Start (und nach „App-Tour“ im Seitenmenü), wie in ArticleListView.swift.
     if (tourDone == false) {
+        val geniosViewModel: GeniosViewModel = hiltViewModel()
+        val geniosLibraries by geniosViewModel.libraries.collectAsState()
+        val geniosSelectedIds by geniosViewModel.selectedIds.collectAsState()
+        var showGeniosPicker by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { geniosViewModel.refresh() }
+        if (showGeniosPicker) {
+            GeniosLibraryPickerDialog(geniosViewModel, onDismiss = { showGeniosPicker = false })
+        }
         OnboardingTourOverlay(
+            showGenios = geniosLibraries.isNotEmpty(),
+            geniosLibraryNames = geniosLibraries.filter { it.id in geniosSelectedIds }.map { it.name },
+            onChooseGeniosLibrary = { showGeniosPicker = true },
+            onGeniosAsked = geniosViewModel::markAsked,
             anchors = tourAnchors,
             isCardView = isCardView,
             accentColorHex = accentColorHex,
@@ -603,6 +643,36 @@ fun ArticleListScreen(
 }
 
 /** Filterabhängiger Leer-Zustand, wie `emptyView`/`emptyMessage` in ArticleListView.swift. */
+
+/**
+ * Knopf unten rechts, der zum Anfang der Liste scrollt (wie in ArticleListView.swift). Er erscheint,
+ * sobald etwa eine Karte bzw. drei Listenzeilen nach oben hinausgescrollt sind, und verschwindet,
+ * solange die Tastatur offen ist.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScrollToTopButton(listState: LazyListState?, isCardView: Boolean) {
+    val firstHiddenIndex = if (isCardView) 1 else 3
+    val isFarDown by remember(listState, firstHiddenIndex) {
+        derivedStateOf { listState != null && listState.firstVisibleItemIndex >= firstHiddenIndex }
+    }
+    val scope = rememberCoroutineScope()
+    AnimatedVisibility(
+        visible = isFarDown && !WindowInsets.isImeVisible,
+        enter = scaleIn() + fadeIn(),
+        exit = scaleOut() + fadeOut(),
+    ) {
+        SmallFloatingActionButton(
+            onClick = { scope.launch { listState?.animateScrollToItem(0) } },
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Icon(Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.articleList_scrollToTop))
+        }
+    }
+}
+
 @Composable
 private fun EmptyState(
     filter: ArticleFilter,
