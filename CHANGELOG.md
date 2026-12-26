@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - The full-screen image viewer shows the image caption and credit. Long captions
   are shortened; tap to read them in full. Tap the image to hide the caption
-  and the page counter.
+  and the page counter. The Android navigation bar is hidden while viewing.
 - Sites Merlin cannot read are reported as soon as you save them (share sheet and
   "+"), and no article is created. Needs the matching merlin-nextcloud or
   standalone server.

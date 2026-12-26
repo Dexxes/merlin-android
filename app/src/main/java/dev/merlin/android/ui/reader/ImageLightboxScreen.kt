@@ -1,6 +1,8 @@
 package dev.merlin.android.ui.reader
 
 import androidx.compose.animation.core.Animatable
+import android.os.Build
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -18,7 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
@@ -30,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -44,22 +47,27 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.ImageLoader
 import coil.compose.AsyncImage
@@ -120,6 +128,8 @@ fun ImageLightboxScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LightboxContent(state: LightboxState, onDismiss: () -> Unit, imageLoader: ImageLoader) {
+    ImmersiveDialogWindow()
+
     val imageCount = state.imageURLs.size
     val totalPages = imageCount * PAGE_MULTIPLIER * 2
     val initialPage = remember { state.initialIndex + imageCount * PAGE_MULTIPLIER }
@@ -251,6 +261,33 @@ private fun LightboxContent(state: LightboxState, onDismiss: () -> Unit, imageLo
 }
 
 /**
+ * Das Dialogfenster füllt den ganzen Bildschirm und blendet die Navigationsleiste aus (ein Wisch
+ * vom Rand holt sie kurz zurück). Beim Schließen verschwindet das Fenster samt dieser
+ * Einstellung, die Leiste des Readers bleibt also, wie sie war.
+ */
+@Composable
+private fun ImmersiveDialogWindow() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        if (window != null) {
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = false
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+        }
+        onDispose {}
+    }
+}
+
+/**
  * Hochformat: direkt unter dem Bild (reicht der Platz nicht, unten über dem Bild).
  * Querformat: ganz unten, zentriert.
  */
@@ -265,61 +302,58 @@ private fun LightboxCaption(
     // Lange Bildunterschriften sind gekürzt; Antippen zeigt sie ganz.
     var expanded by remember(page) { mutableStateOf(false) }
     var height by remember { mutableStateOf(0) }
-    var textTop by remember { mutableStateOf(0f) }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            // Verlauf von knapp über der Textoberkante bis zur Unterkante.
-            .drawBehind {
-                if (height == 0) return@drawBehind
-                val start = maxOf(0f, textTop - 24.dp.toPx())
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
-                        startY = start,
-                        endY = size.height,
-                    ),
-                    topLeft = Offset(0f, start),
-                    size = Size(size.width, size.height - start),
-                )
-            },
-    ) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         if (!landscape && aspectRatio == null) return@BoxWithConstraints
-        val density = LocalDensity.current
-        val bottomReserve = if (hasCounter) 56.dp else 12.dp
-        val position = if (landscape) {
-            Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = bottomReserve)
-        } else {
-            val top = with(density) {
-                // Unterkante des mittig eingepassten Bildes.
-                val imageHeight = minOf(constraints.maxHeight.toFloat(), constraints.maxWidth / aspectRatio!!)
-                val below = (constraints.maxHeight + imageHeight) / 2 + 4.dp.toPx()
-                val lowest = constraints.maxHeight - (bottomReserve + 24.dp).toPx() - height
-                maxOf(0f, minOf(below, lowest)).toDp()
+        val screenWidth = constraints.maxWidth.toFloat()
+        val screenHeight = constraints.maxHeight.toFloat()
+        // Gleiche Maße wie `LightboxCaption.textTop` in iOS.
+        val textTop = with(LocalDensity.current) {
+            if (landscape) {
+                maxOf(0f, screenHeight - height - (if (hasCounter) 76.dp else 20.dp).toPx())
+            } else {
+                // Unterkante des mittig eingepassten Bildes, aber über dem Zähler.
+                val imageHeight = minOf(screenHeight, screenWidth / aspectRatio!!)
+                val below = (screenHeight + imageHeight) / 2 + 12.dp.toPx()
+                val lowest = screenHeight - 110.dp.toPx() - height
+                maxOf(0f, minOf(below, lowest))
             }
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = top, end = 16.dp)
         }
+
+        // Verlauf von knapp über der Textoberkante bis zur Unterkante.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val start = maxOf(0f, textTop - 24.dp.toPx())
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
+                            startY = start,
+                            endY = size.height,
+                        ),
+                        topLeft = Offset(0f, start),
+                        size = Size(size.width, size.height - start),
+                    )
+                },
+        )
+
         Text(
             text,
             color = Color.White,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                shadow = Shadow(color = Color.Black.copy(alpha = 0.8f), blurRadius = 4f),
+            ),
             textAlign = if (landscape) TextAlign.Center else TextAlign.Start,
             maxLines = if (expanded) Int.MAX_VALUE else 4,
             overflow = TextOverflow.Ellipsis,
-            modifier = position
-                .onGloballyPositioned {
-                    textTop = it.positionInParent().y
-                    height = it.size.height
-                }
+            modifier = Modifier
+                .offset { IntOffset(0, textTop.toInt()) }
+                .fillMaxWidth()
+                .onSizeChanged { height = it.height }
                 .clickable { expanded = !expanded }
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = if (landscape) 100.dp else 24.dp),
         )
     }
 }
