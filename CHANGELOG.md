@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Reminders when saving: the share sheet has a "Remind me" row with quick
+  choices (this evening, tomorrow, weekend, next week, own date and time). The
+  reader's reminder sheet offers the same choices, and their times are set in
+  Settings.
+- Reminders and quick-choice times sync with the server across all devices
+  (on app start and about every 15 minutes; needs merlin-nextcloud 1.1.4 or the
+  matching standalone server). A hint warns when a reminder is less than 30
+  minutes away.
 - App tour on first start, as on iOS: a dimmed overlay with a spotlight on the
   element being explained and a card with progress dots, Back/Next and "Skip
   Tour". It covers adding articles (+), the navigation menu and view switch,
@@ -237,6 +245,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   connectivity returns, instead of being silently dropped
 
 ### Fixed
+- Reminders never asked for the notification permission, so they could not be
+  set on Android 13 and later without enabling it by hand.
+- Reminders were lost after a restart or app update.
 - A YouTube video at the top of an article (e.g. heise.de c't uplink) is shown in
   place of the lead image and can be played, flush below the header like the image.
 

@@ -18,4 +18,7 @@ interface ReminderDao {
 
     @Delete
     suspend fun delete(entity: ReminderEntity)
+
+    @Query("DELETE FROM reminders")
+    suspend fun deleteAll()
 }

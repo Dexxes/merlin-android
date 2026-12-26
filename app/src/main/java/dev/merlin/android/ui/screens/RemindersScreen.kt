@@ -30,6 +30,7 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -94,7 +95,11 @@ fun RemindersScreen(
                         items(reminders, key = { it.id }) { reminder ->
                             ReminderRow(
                                 reminder = reminder,
-                                onClick = { onArticleClick(reminder.articleId) },
+                                onClick = {
+                                    // Öffnen erledigt eine fällige Erinnerung auch auf den anderen Geräten.
+                                    if (reminder.isDue()) viewModel.delete(reminder)
+                                    onArticleClick(reminder.articleId)
+                                },
                                 onDelete = { viewModel.delete(reminder) },
                             )
                         }
@@ -216,6 +221,12 @@ private fun ReminderRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 3.dp),
                     )
+                }
+
+                if (reminder.isDue()) {
+                    TextButton(onClick = onDelete) {
+                        Text(stringResource(R.string.reminders_action_dismiss))
+                    }
                 }
             }
         }

@@ -191,6 +191,20 @@ interface MerlinApi {
     @DELETE("api/comments/{id}")
     suspend fun deleteComment(@Path("id") id: Int): Response<Unit>
 
+    // Erinnerungen (Zeitpunkte in Unix-Sekunden). Ein älterer Server ohne die Routen antwortet 404.
+    @GET("api/reminders")
+    suspend fun getReminders(): RemindersResponse
+
+    @PUT("api/articles/{id}/reminder")
+    suspend fun setReminder(@Path("id") articleId: Int, @Body body: ReminderRequest): Response<Unit>
+
+    @DELETE("api/articles/{id}/reminder")
+    suspend fun deleteReminder(
+        @Path("id") articleId: Int,
+        /** Nur löschen, wenn die Erinnerung noch diesen Termin hat (Unix-Sekunden). */
+        @Query("remindAt") remindAt: Long? = null,
+    ): Response<Unit>
+
     @GET("api/settings")
     suspend fun getSettings(): Settings
 
@@ -360,6 +374,15 @@ data class UpdateProgressRequest(val progress: Float, val updatedAt: Long)
 @Serializable
 data class ProgressResponse(val scrollProgress: Float = 0f, val scrollUpdatedAt: Long = 0L)
 
+@Serializable
+data class ServerReminder(val articleId: Int, val title: String = "", val url: String = "", val remindAt: Long)
+
+@Serializable
+data class RemindersResponse(val reminders: List<ServerReminder> = emptyList())
+
+@Serializable
+data class ReminderRequest(val remindAt: Long)
+
 /**
  * Settings-Payload für `GET`/`PUT /api/settings`.
  *
@@ -409,6 +432,15 @@ data class Settings(
     // Default "" = nicht konfiguriert, siehe ReportService.kt.
     @Serializable(with = CoercingStringSerializer::class)
     val reportBackendUrl: String = "",
+    // Uhrzeiten der Schnellauswahl für Erinnerungen; leer bei älteren Servern.
+    @Serializable(with = CoercingStringSerializer::class)
+    val reminderEveningTime: String = "",
+    @Serializable(with = CoercingStringSerializer::class)
+    val reminderMorningTime: String = "",
+    @Serializable(with = CoercingStringSerializer::class)
+    val reminderWeekendTime: String = "",
+    @Serializable(with = CoercingStringSerializer::class)
+    val reminderNextWeekTime: String = "",
 )
 
 // MARK: – Native video (ARD/ZDF/3sat/Arte direct-stream playback)
