@@ -18,8 +18,31 @@ android {
         versionName = "1.0"
     }
 
+    // Release-Signatur nur, wenn der Schlüssel per Umgebungsvariable übergeben wird (GitHub Actions,
+    // siehe FDROID.md). Ohne die Variablen (lokal, F-Droid-Buildserver) entsteht eine unsignierte APK.
+    val releaseKeystore = System.getenv("MERLIN_KEYSTORE_FILE")
+    if (releaseKeystore != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("MERLIN_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MERLIN_KEY_ALIAS")
+                keyPassword = System.getenv("MERLIN_KEY_PASSWORD")
+            }
+        }
+    }
+
+    // Kein verschlüsselter Google-Block mit der Abhängigkeitsliste in der APK: F-Droid lehnt ihn ab.
+    // Im App-Bundle für Google Play bleibt er enthalten.
+    dependenciesInfo {
+        includeInApk = false
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
+            // PNG-Crunching ist nicht auf jedem Rechner deterministisch (reproduzierbare Builds).
+            isCrunchPngs = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -43,6 +66,12 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+// Baseline-Profile (assets/dexopt/baseline.prof/.profm) sind nicht byte-gleich reproduzierbar.
+// Ohne sie stimmt die APK des F-Droid-Buildservers mit der signierten Release-APK überein.
+tasks.configureEach {
+    if (name.contains("ArtProfile")) enabled = false
 }
 
 dependencies {
