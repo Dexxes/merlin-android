@@ -6,11 +6,14 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import dagger.hilt.android.AndroidEntryPoint
 import dev.merlin.android.MainActivity
 import dev.merlin.android.R
+import dev.merlin.android.models.Reminder
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +39,13 @@ class ReminderBroadcastReceiver : BroadcastReceiver() {
         val articleTitle = intent.getStringExtra(EXTRA_ARTICLE_TITLE) ?: return
         if (articleId == -1) return
 
-        ensureChannel(context)
-        postNotification(context, reminderId, articleId, articleTitle)
+        val remindAt = intent.getLongExtra(EXTRA_REMIND_AT, System.currentTimeMillis() / 1000)
+        // Ein ungefährer Alarm kann stark verspätet kommen: nach einer Stunde nichts mehr zeigen.
+        val remaining = remindAt * 1000 + Reminder.LIFETIME_MILLIS - System.currentTimeMillis()
+        if (remaining > 0) {
+            ensureChannel(context)
+            postNotification(context, articleId, articleTitle, remindAt, remaining)
+        }
 
         // onReceive läuft synchron auf dem Main-Thread – goAsync() hält den
         // Receiver-Prozess am Leben, bis die suspend-Persistenz fertig ist.
@@ -51,33 +59,55 @@ class ReminderBroadcastReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun postNotification(context: Context, reminderId: String, articleId: Int, articleTitle: String) {
+    private fun postNotification(context: Context, articleId: Int, articleTitle: String, remindAt: Long, remaining: Long) {
         // Deep-Link: MainActivity öffnet direkt den Artikel (Äquivalent zu
-        // AppNavigator.articleIdToOpen, gesetzt über den Intent-Extra).
-        val contentIntent = Intent(context, MainActivity::class.java).apply {
+        // AppNavigator.articleIdToOpen, gesetzt über den Intent-Extra) und erledigt die Erinnerung.
+        // `data` hält die PendingIntents der Erinnerungen auseinander.
+        val target = Uri.parse("merlin-reminder://$articleId/$remindAt")
+        val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            data = target
             putExtra(MainActivity.EXTRA_OPEN_ARTICLE_ID, articleId)
+            putExtra(MainActivity.EXTRA_DISMISS_REMIND_AT, remindAt)
         }
-        val contentPendingIntent = PendingIntent.getActivity(
+        val open = PendingIntent.getActivity(
             context,
             articleId,
-            contentIntent,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val dismissIntent = Intent(context, ReminderDismissReceiver::class.java).apply {
+            data = target
+            putExtra(EXTRA_ARTICLE_ID, articleId)
+            putExtra(EXTRA_REMIND_AT, remindAt)
+        }
+        val dismiss = PendingIntent.getBroadcast(
+            context,
+            articleId,
+            dismissIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        // Der Satz endet mit einem Doppelpunkt, der Name des Gespeicherten folgt darauf.
+        val text = "${context.getString(R.string.reminders_notification_body)} $articleTitle"
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             // Platzhalter-Icon, bis ein eigenes App-/Statusbar-Icon hinterlegt ist
             // (siehe Structure.md "Bekannte offene Punkte").
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(articleTitle)
-            .setContentText(context.getString(R.string.reminders_notification_body))
+            .setContentTitle("Merlin")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
-            .setContentIntent(contentPendingIntent)
+            .setContentIntent(open)
+            .addAction(0, context.getString(R.string.reminders_action_open), open)
+            .addAction(0, context.getString(R.string.reminders_action_dismiss), dismiss)
+            .addExtras(Bundle().apply { putLong(EXTRA_REMIND_AT, remindAt) })
+            .setTimeoutAfter(remaining)
             .build()
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(reminderId.hashCode(), notification)
+        manager.notify(ReminderService.NOTIFICATION_TAG, articleId, notification)
     }
 
     private fun ensureChannel(context: Context) {
@@ -100,6 +130,7 @@ class ReminderBroadcastReceiver : BroadcastReceiver() {
         const val EXTRA_REMINDER_ID = "reminder_id"
         const val EXTRA_ARTICLE_ID = "article_id"
         const val EXTRA_ARTICLE_TITLE = "article_title"
+        const val EXTRA_REMIND_AT = "remind_at"
         private const val CHANNEL_ID = "merlin_reminders"
     }
 }

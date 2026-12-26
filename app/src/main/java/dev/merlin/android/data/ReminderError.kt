@@ -9,10 +9,4 @@ sealed class ReminderError(message: String, override val messageRes: Int) : Exce
         "Notification permission denied",
         R.string.reminders_error_permissionDenied,
     )
-
-    /** Exakte Alarme sind deaktiviert (Android 12+, `SCHEDULE_EXACT_ALARM`/Nutzer-Opt-out). */
-    object ExactAlarmNotPermitted : ReminderError(
-        "Exact alarms not permitted",
-        R.string.android_reminders_error_exactAlarmNotPermitted,
-    )
 }

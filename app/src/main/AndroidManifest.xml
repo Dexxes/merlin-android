@@ -70,6 +70,22 @@
             android:name=".data.ReminderBroadcastReceiver"
             android:exported="false" />
 
+        <!-- Knopf „Ignorieren“ an der Erinnerungs-Mitteilung. -->
+        <receiver
+            android:name=".data.ReminderDismissReceiver"
+            android:exported="false" />
+
+        <!-- Plant die Erinnerungen nach Neustart, App-Update oder geänderter Alarm-Berechtigung neu. -->
+        <receiver
+            android:name=".data.ReminderBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Share-Target, Äquivalent zu MerlinShare-Extension (iOS). Läuft als
              normale Activity im Haupt-App-Prozess statt als eigene Extension
              (siehe ShareActivity.kt/ShareViewModel.kt – todo.md Abschnitt 10).
@@ -81,7 +97,6 @@
             android:exported="true"
             android:theme="@style/Theme.Merlin.Share"
             android:excludeFromRecents="true"
-            android:noHistory="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

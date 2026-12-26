@@ -510,6 +510,9 @@ object ReaderHtmlBuilder {
               width: 100% !important; max-width: 100% !important;
               margin: 0 !important; border-radius: 0 !important;
             }
+            /* YouTube-Karte anstelle des Titelbilds: randlos wie das Bild, ohne Lücke zum Kopf
+               (die Karte bringt Abstand und Ecken als Inline-Style mit). */
+            #merlin-content > figure:first-child .merlin-yt-embed { margin: 0 !important; border-radius: 0 !important; }
             #merlin-content > figure:first-child figcaption {
               margin: 0; padding: 10px 20px 14px;
               color: $onAccent;
