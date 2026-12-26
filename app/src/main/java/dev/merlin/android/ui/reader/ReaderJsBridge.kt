@@ -22,7 +22,7 @@ class ReaderJsBridge(
     private val onCreateHighlight: (HighlightCreate) -> Unit,
     /** Farbige Markierung angetippt: id und ihr Rechteck (CSS-px, wie [SelectionRect]). */
     private val onHighlightTap: (Int, SelectionRect?) -> Unit,
-    private val onImageTap: (index: Int, srcs: List<String>) -> Unit,
+    private val onImageTap: (index: Int, srcs: List<String>, captions: List<String>) -> Unit,
     private val onSelectionChanged: (SelectionRect?) -> Unit,
     private val onInfoPopover: (InfoPopover) -> Unit,
     /** Unterstrichene Kommentarstelle angetippt: Kommentare dieser Markierung (id, zitierter Text). */
@@ -54,7 +54,7 @@ class ReaderJsBridge(
     data class InfoPopover(val label: String, val value: String, val x: Float, val y: Float, val width: Float, val height: Float)
 
     @Serializable
-    private data class ImageTapPayload(val index: Int, val srcs: List<String>)
+    private data class ImageTapPayload(val index: Int, val srcs: List<String>, val captions: List<String> = emptyList())
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val json = Json { ignoreUnknownKeys = true }
@@ -94,7 +94,7 @@ class ReaderJsBridge(
     @JavascriptInterface
     fun onImageTap(payloadJson: String) {
         val payload = runCatching { json.decodeFromString<ImageTapPayload>(payloadJson) }.getOrNull() ?: return
-        mainHandler.post { onImageTap.invoke(payload.index, payload.srcs) }
+        mainHandler.post { onImageTap.invoke(payload.index, payload.srcs, payload.captions) }
     }
 
     @JavascriptInterface

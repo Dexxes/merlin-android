@@ -2,6 +2,7 @@ package dev.merlin.android.ui.screens
 
 import dev.merlin.android.ui.components.TtsMiniPlayer
 import dev.merlin.android.viewmodel.TtsViewModel
+import android.content.res.Configuration
 import dev.merlin.android.viewmodel.GeniosViewModel
 import dev.merlin.android.ui.genios.GeniosLibraryPickerDialog
 import androidx.compose.animation.AnimatedVisibility
@@ -43,10 +44,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -80,6 +83,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -133,6 +137,8 @@ fun ArticleListScreen(
     val tagTree by viewModel.tagTree.collectAsState()
     val expandedTagIds by viewModel.expandedTagIds.collectAsState()
     val isCardView by viewModel.isCardView.collectAsState()
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val cardColumns = if (isCardView && isLandscape) 2 else 1
     val accentColorHex by viewModel.accentColorHex.collectAsState()
     val selectedTagId by viewModel.selectedTagId.collectAsState()
     val showArchivedInTagView by viewModel.showArchivedInTagView.collectAsState()
@@ -218,7 +224,7 @@ fun ArticleListScreen(
 
     // Scroll-Position der gerade sichtbaren Liste, für den Nach-oben-Knopf. Der Zustand selbst
     // entsteht bei der Liste, damit er wie bisher mit ihr verschwindet.
-    var visibleListState by remember { mutableStateOf<LazyListState?>(null) }
+    var visibleListState by remember { mutableStateOf<LazyGridState?>(null) }
 
     // Schwebende Knöpfe und Dock: beim Runterscrollen ausblenden, beim Hochscrollen wieder
     // zeigen; erst nach 24 dp in die neue Richtung, damit kleines Zittern nichts auslöst.
@@ -323,12 +329,14 @@ fun ArticleListScreen(
                                 )
                             }
                             else -> {
-                                val listState = rememberLazyListState()
+                                // Kartenansicht im Querformat zweispaltig. Ein Grid für alle Fälle, damit
+                                // die Scrollposition beim Drehen erhalten bleibt.
+                                val listState = rememberLazyGridState()
                                 DisposableEffect(listState) {
                                     visibleListState = listState
                                     onDispose { if (visibleListState === listState) visibleListState = null }
                                 }
-                                // Steht die Liste ganz oben, hielte LazyColumn die bisher erste Karte
+                                // Steht die Liste ganz oben, hielte das Grid die bisher erste Karte
                                 // fest und neue lägen unsichtbar darüber.
                                 SideEffect {
                                     if (isCardView && articles.firstOrNull()?.id in slideInIds &&
@@ -337,8 +345,10 @@ fun ArticleListScreen(
                                         listState.requestScrollToItem(0)
                                     }
                                 }
-                                LazyColumn(
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(cardColumns),
                                     state = listState,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     // Platz für die schwebenden Knöpfe oben und das Dock unten.
                                     contentPadding = PaddingValues(
                                         start = if (isCardView) 12.dp else 0.dp,
@@ -399,13 +409,13 @@ fun ArticleListScreen(
                                     // Letzte Zeile, solange der Server ältere Artikel hat: Spinner beim
                                     // Nachladen, nach einem Fehler ein Button (wie `loadMoreFooter`).
                                     if (loadMoreFailed) {
-                                        item(key = "loadMoreRetry") {
+                                        item(key = "loadMoreRetry", span = { GridItemSpan(maxLineSpan) }) {
                                             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                                                 TextButton(onClick = { viewModel.retryLoadMore() }) { Text(stringResource(R.string.articleList_loadMore_retryButton)) }
                                             }
                                         }
                                     } else if (hasMoreArticles) {
-                                        item(key = "loadMoreSpinner") {
+                                        item(key = "loadMoreSpinner", span = { GridItemSpan(maxLineSpan) }) {
                                             // Auch nachladen, wenn die Zeile nach einer Seite sichtbar bleibt
                                             // (z. B. weil Tag-Filter, Suche oder „Weiterlesen“ alle neuen Artikel ausblenden).
                                             LaunchedEffect(allLoaded.size, rawOffset) { viewModel.loadMore() }
@@ -459,7 +469,7 @@ fun ArticleListScreen(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
         ) {
             Box(Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 8.dp)) {
-                ScrollToTopButton(visibleListState, isCardView)
+                ScrollToTopButton(visibleListState, if (isCardView) cardColumns else 3)
             }
             SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) }
             AnimatedVisibility(
@@ -654,8 +664,7 @@ private fun ListBanner(text: String, icon: ImageVector?, color: Color = Color.Un
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ScrollToTopButton(listState: LazyListState?, isCardView: Boolean) {
-    val firstHiddenIndex = if (isCardView) 1 else 3
+private fun ScrollToTopButton(listState: LazyGridState?, firstHiddenIndex: Int) {
     val isFarDown by remember(listState, firstHiddenIndex) {
         derivedStateOf { listState != null && listState.firstVisibleItemIndex >= firstHiddenIndex }
     }

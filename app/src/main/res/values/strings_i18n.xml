@@ -30,12 +30,10 @@
     <string name="android_articleList_closeSearch">"Close search"</string>
     <string name="android_articleList_favoriteAdded">"Added to favorites"</string>
     <string name="android_articleList_favoriteRemoved">"Removed from favorites"</string>
-    <string name="android_articleList_hideArchived">"Hide archive"</string>
     <string name="android_articleList_noThumbnail">"No preview image"</string>
     <string name="android_articleList_offlineBanner">"Offline – showing cached articles"</string>
     <string name="android_articleList_paywall">"Paywall"</string>
     <string name="android_articleList_readingTimeMinutes">"%1$d min"</string>
-    <string name="android_articleList_showArchived">"Show archive"</string>
     <string name="android_articleList_unsupportedSite">"Site not supported"</string>
     <string name="android_articleReader_archiveAndBack">"Archive and go back"</string>
     <string name="android_articleReader_loadFailed">"Article could not be loaded"</string>
@@ -106,11 +104,8 @@
     <string name="android_tags_add">"Add tag"</string>
     <string name="android_tags_error_deleteOffline">"No connection – tag not deleted."</string>
     <string name="android_tags_error_moveOffline">"No connection – tag not moved."</string>
-    <string name="android_tags_error_nameExists">"A tag with this name already exists."</string>
     <string name="android_tags_noneYet">"No tags yet."</string>
     <string name="android_tags_removeNamed">"Remove “%1$s”"</string>
-    <string name="android_tags_renameMenu">"Rename…"</string>
-    <string name="android_tags_renameTitle">"Rename tag"</string>
     <string name="api_error_decoding_atPath">"%1$s at '%2$s' – %3$s"</string>
     <string name="api_error_decoding_dataCorrupted">"Data unreadable"</string>
     <string name="api_error_decoding_keyNotFound">"Key missing: %1$s"</string>
@@ -165,6 +160,7 @@
     <string name="articleList_filter_unread">"Unread"</string>
     <string name="articleList_filter_unseen">"Unwatched"</string>
     <string name="articleList_filter_videos">"Videos"</string>
+    <string name="articleList_hideArchived">"Hide archived"</string>
     <string name="articleList_loadMore_retryButton">"Load older articles"</string>
     <string name="articleList_miniPlayer_fallbackTitle">"Reading aloud"</string>
     <string name="articleList_scrollToTop">"Scroll to top"</string>
@@ -420,6 +416,9 @@
     <string name="navigationMenu_listView">"List View"</string>
     <string name="navigationMenu_mediaTypePicker">"Media type"</string>
     <string name="navigationMenu_moveTag">"Move to…"</string>
+    <string name="navigationMenu_renameTag_nameExists">"A tag with this name already exists."</string>
+    <string name="navigationMenu_renameTag_title">"Rename tag"</string>
+    <string name="navigationMenu_renameTagAction">"Rename…"</string>
     <string name="navigationMenu_tab_audio">"Audio"</string>
     <string name="navigationMenu_tab_files">"Files"</string>
     <string name="navigationMenu_tab_text">"Text"</string>

@@ -190,7 +190,7 @@ private fun TagTreeRow(
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.android_tags_renameMenu)) },
+                text = { Text(stringResource(R.string.navigationMenu_renameTagAction)) },
                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                 onClick = { menuOpen = false; onRename() },
             )
