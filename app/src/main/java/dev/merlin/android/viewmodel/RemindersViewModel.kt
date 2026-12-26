@@ -12,11 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Äquivalent zur Lade-/Löschlogik aus `RemindersView.swift`. Anders als
- * `ArticlesViewModel` braucht dieser Screen kein Undo/Offline-Queue-Pattern:
- * [ReminderService.cancel] ist rein lokal (Room + `AlarmManager.cancel`), es
- * gibt keinen Server-Request, der fehlschlagen könnte – daher reicht ein
- * einfaches optimistisches Entfernen aus der Liste ohne Rollback-Pfad.
+ * Äquivalent zur Lade-/Löschlogik aus `RemindersView.swift`. Zeigt zuerst den lokalen Stand, gleicht
+ * dann mit dem Server ab. Gelöschtes wird sofort entfernt, der Abgleich holt den Server nach.
  */
 @HiltViewModel
 class RemindersViewModel @Inject constructor(
@@ -36,6 +33,8 @@ class RemindersViewModel @Inject constructor(
     fun load() {
         viewModelScope.launch {
             _isLoading.value = true
+            _reminders.value = reminderService.all()
+            reminderService.sync()
             _reminders.value = reminderService.all()
             _isLoading.value = false
         }

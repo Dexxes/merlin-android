@@ -77,6 +77,8 @@ object ReaderHtmlBuilder {
         val readingTimeFormat: String,
         val imageUnavailable: String,
         val locale: Locale,
+        /** „Weiter bei …“ vor dem Start eines Videos, Platzhalter `%1${'$'}s`. */
+        val resumeAtFormat: String = "",
     )
 
     fun build(
@@ -95,6 +97,7 @@ object ReaderHtmlBuilder {
         // Reihenfolge wie im iOS-Template (`buildReaderHTML` in ArticleReaderView.swift):
         // Titelbild einfügen → Titelbild-Entfernung bei ARD/ZDF/3sat/Arte → Aufmacher-Video →
         // YouTube-Karten.
+        val markerSrc = article.content?.let { ReaderMediaRewriter.parseMarker(it)?.src }
         val bodyHtml = ReaderMediaRewriter.rewriteYouTubeEmbeds(
             promoteHeroVideo(
                 stripHeroImageIfShownAsVideoCover(
@@ -106,7 +109,7 @@ object ReaderHtmlBuilder {
                 ),
                 article,
             ),
-        )
+        ) { videoId -> videoId in article.url || markerSrc?.contains(videoId) == true }
         val leadsWithHero = leadsWithHero(bodyHtml, article)
         val css = buildCss(appearance, isSystemDark, transparentBackground)
         val headerHtml = buildHeaderHtml(article, leadsWithHero, texts)
@@ -180,7 +183,8 @@ object ReaderHtmlBuilder {
      */
     /** Texte, die `READER_JS` zur Laufzeit braucht, als JSON (über [jsonForScript] sicher maskiert). */
     private fun i18nJson(texts: ReaderTexts): String =
-        "{\"imageUnavailable\":${jsonForScript(texts.imageUnavailable)}}"
+        "{\"imageUnavailable\":${jsonForScript(texts.imageUnavailable)}," +
+            "\"resumeAt\":${jsonForScript(texts.resumeAtFormat.replace("%1\$s", "{time}"))}}"
 
     private fun buildFooterHtml(article: Article): String {
         val parts = listOfNotNull(
@@ -562,6 +566,9 @@ object ReaderHtmlBuilder {
               width: 100% !important; max-width: 100% !important;
               margin: 0 !important; border-radius: 0 !important;
             }
+            /* YouTube-Karte anstelle des Titelbilds: randlos wie das Bild, ohne Lücke zum Kopf
+               (die Karte bringt Abstand und Ecken als Inline-Style mit). */
+            #merlin-content > figure:first-child .merlin-yt-embed { margin: 0 !important; border-radius: 0 !important; }
             #merlin-content > figure:first-child figcaption {
               margin: 0; padding: 10px 20px 14px;
               color: $onAccent;
