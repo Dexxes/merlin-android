@@ -59,8 +59,10 @@ fun ArticleThumbnail(
         contentAlignment = Alignment.Center,
     ) {
         if (!imageUrl.isNullOrEmpty() && !loadFailed) {
+            val context = LocalContext.current
+            val request = remember(context, imageUrl) { ImageRequest.Builder(context).data(imageUrl).build() }
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(imageUrl).build(),
+                model = request,
                 imageLoader = imageLoader,
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,

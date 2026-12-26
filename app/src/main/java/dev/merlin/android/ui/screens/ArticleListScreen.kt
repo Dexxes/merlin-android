@@ -74,6 +74,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -246,6 +248,9 @@ fun ArticleListScreen(
     val view = LocalView.current
     LaunchedEffect(showChrome) {
         if (view.isInEditMode) return@LaunchedEffect
+        // Erst nach dem Scrollen umschalten: die Leiste ändert die Höhe der Liste, mitten im
+        // Scrollen ruckelt das.
+        snapshotFlow { visibleListState?.isScrollInProgress == true }.first { !it }
         val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (showChrome) {
