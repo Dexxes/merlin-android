@@ -9,7 +9,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,9 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -114,6 +117,10 @@ private fun LightboxContent(state: LightboxState, onDismiss: () -> Unit, imageLo
     // während des Drags, animateTo für Zurückfedern/Dismiss-Flug.
     val dragOffsetY = remember { Animatable(0f) }
     var isZoomed by remember { mutableStateOf(false) }
+    // Antippen des Bildes blendet die Bildunterschrift aus und wieder ein.
+    var captionHidden by remember { mutableStateOf(false) }
+    // Seitenverhältnis (Breite/Höhe) je Bild-URL, für die Position der Unterschrift.
+    val aspectRatios = remember { mutableStateMapOf<String, Float>() }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
@@ -176,6 +183,8 @@ private fun LightboxContent(state: LightboxState, onDismiss: () -> Unit, imageLo
                 url = state.imageURLs[imageIndex],
                 imageLoader = imageLoader,
                 onScaleChange = { scale -> if (page == pagerState.currentPage) isZoomed = scale > 1.05f },
+                onAspectRatio = { aspectRatios[state.imageURLs[imageIndex]] = it },
+                onTap = { captionHidden = !captionHidden },
             )
         }
 
@@ -193,42 +202,85 @@ private fun LightboxContent(state: LightboxState, onDismiss: () -> Unit, imageLo
             )
         }
 
-        // Bildunterschrift und Seitenzähler unten; die Unterschrift ruht beim Zoomen.
         val visibleIndex = ((pagerState.currentPage % imageCount) + imageCount) % imageCount
         val caption = state.captions.getOrNull(visibleIndex).orEmpty()
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
+        if (caption.isNotEmpty() && !captionHidden && !isZoomed) {
+            LightboxCaption(
+                text = caption,
+                aspectRatio = aspectRatios[state.imageURLs[visibleIndex]],
+                hasCounter = imageCount > 1,
+                page = visibleIndex,
+                modifier = Modifier.graphicsLayer {
+                    alpha = backdropAlpha
+                    translationY = dragOffsetY.value
+                },
+            )
+        }
+
+        if (imageCount > 1) {
+            Text(
+                "${visibleIndex + 1} / $imageCount",
+                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 28.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Hochformat: direkt unter dem Bild (reicht der Platz nicht, unten über dem Bild).
+ * Querformat: ganz unten, zentriert.
+ */
+@Composable
+private fun LightboxCaption(
+    text: String,
+    aspectRatio: Float?,
+    hasCounter: Boolean,
+    page: Int,
+    modifier: Modifier = Modifier,
+) {
+    // Lange Bildunterschriften sind gekürzt; Antippen zeigt sie ganz.
+    var expanded by remember(page) { mutableStateOf(false) }
+    var height by remember { mutableStateOf(0) }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val landscape = maxWidth > maxHeight
+        if (!landscape && aspectRatio == null) return@BoxWithConstraints
+        val density = LocalDensity.current
+        val bottomReserve = if (hasCounter) 56.dp else 12.dp
+        val position = if (landscape) {
+            Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        ) {
-            if (caption.isNotEmpty() && !isZoomed) {
-                // Lange Bildunterschriften sind gekürzt; Antippen zeigt sie ganz.
-                var expanded by remember(visibleIndex) { mutableStateOf(false) }
-                Text(
-                    caption,
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = if (expanded) Int.MAX_VALUE else 4,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .graphicsLayer { alpha = backdropAlpha }
-                        .fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                        .clickable { expanded = !expanded }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                )
+                .padding(start = 16.dp, end = 16.dp, bottom = bottomReserve)
+        } else {
+            val top = with(density) {
+                // Unterkante des mittig eingepassten Bildes.
+                val imageHeight = minOf(constraints.maxHeight.toFloat(), constraints.maxWidth / aspectRatio!!)
+                val below = (constraints.maxHeight + imageHeight) / 2 + 4.dp.toPx()
+                val lowest = constraints.maxHeight - (bottomReserve + 24.dp).toPx() - height
+                maxOf(0f, minOf(below, lowest)).toDp()
             }
-            if (imageCount > 1) {
-                Text(
-                    "${visibleIndex + 1} / $imageCount",
-                    color = Color.White.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            }
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = top, end = 16.dp)
         }
+        Text(
+            text,
+            color = Color.White,
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = if (landscape) TextAlign.Center else TextAlign.Start,
+            maxLines = if (expanded) Int.MAX_VALUE else 4,
+            overflow = TextOverflow.Ellipsis,
+            modifier = position
+                .onSizeChanged { height = it.height }
+                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        )
     }
 }
 
@@ -238,6 +290,8 @@ private fun ZoomableImage(
     url: String,
     imageLoader: ImageLoader,
     onScaleChange: (Float) -> Unit,
+    onAspectRatio: (Float) -> Unit,
+    onTap: () -> Unit,
 ) {
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -256,6 +310,7 @@ private fun ZoomableImage(
             }
             .pointerInput(Unit) {
                 detectTapGestures(
+                    onTap = { onTap() },
                     onDoubleTap = {
                         scale = if (scale > 1.05f) 1f else 2.5f
                         offset = Offset.Zero
@@ -270,6 +325,10 @@ private fun ZoomableImage(
             imageLoader = imageLoader,
             contentDescription = null,
             contentScale = ContentScale.Fit,
+            onSuccess = { result ->
+                val size = result.painter.intrinsicSize
+                if (size.width > 0f && size.height > 0f) onAspectRatio(size.width / size.height)
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
