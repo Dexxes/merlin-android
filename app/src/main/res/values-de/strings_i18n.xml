@@ -55,8 +55,8 @@
     <string name="android_login_error_failed">"Login fehlgeschlagen"</string>
     <string name="android_login_error_invalidServerUrl">"Ungültige Server-Adresse"</string>
     <string name="android_login_error_timeout">"Zeitüberschreitung bei der Anmeldung. Bitte versuche es erneut."</string>
-    <string name="android_onboarding_navigationMenu_body">"Tippe oben links auf den Menü-Button, um Artikel zu filtern, Tags zu durchsuchen und die Einstellungen zu öffnen."</string>
-    <string name="android_onboarding_readerMenu_body">"Tippe beim Lesen auf den Menü-Button in der unteren Leiste, um zu teilen, Tags zu bearbeiten, Erinnerungen zu setzen und mehr."</string>
+    <string name="android_onboarding_navigationMenu_body">"Im Dock unten wechselst du zwischen Text, Video, Audio und Dateien, wählst die Ansicht und öffnest deine Tags. Oben findest du Filter, Erinnerungen, Einstellungen und die Suche."</string>
+    <string name="android_onboarding_readerMenu_body">"Unter „…“ im Dock: favorisieren, im Artikel suchen, freihändig lesen, Tags bearbeiten, Erinnerungen setzen und mehr. Daneben liegen Zurück, Archivieren und Teilen."</string>
     <string name="android_onboarding_undo_body">"Versehentlich etwas archiviert oder gelöscht? Tippe in der Meldung unten am Bildschirm auf „Rückgängig“."</string>
     <string name="android_onboarding_undo_title">"Rückgängig"</string>
     <string name="android_progressEdge_bottom">"Unten"</string>
@@ -476,7 +476,7 @@
     <string name="onboarding_retention_title">"Löschfrist"</string>
     <string name="onboarding_step1_body">"Eine kurze Tour durch die wichtigsten Funktionen."</string>
     <string name="onboarding_step1_title">"Willkommen bei Merlin!"</string>
-    <string name="onboarding_step10_body">"Setze eine Erinnerung, damit du nicht vergisst, einen Artikel zu lesen. Alle Erinnerungen findest du im Navigationsmenü."</string>
+    <string name="onboarding_step10_body">"Setze eine Erinnerung, damit du nicht vergisst, einen Artikel zu lesen. Alle Erinnerungen findest du oben unter der Glocke."</string>
     <string name="onboarding_step10_title">"Erinnerungen"</string>
     <string name="onboarding_step11_body">"Fehlerhafte Formatierung gefunden? Melde den Artikel, damit wir das beheben können."</string>
     <string name="onboarding_step11_bodyShare">"Fehlerhafte Formatierung gefunden? Tippe unten auf Teilen und melde den Artikel, damit wir das beheben können."</string>
@@ -488,8 +488,8 @@
     <string name="onboarding_step2_body">"Tippe auf +, um eine beliebige URL zu speichern, oder teile Links aus deinem Browser, Messenger oder anderen Apps über den Teilen-Dialog."</string>
     <string name="onboarding_step2_title">"Artikel hinzufügen"</string>
     <string name="onboarding_step3_body">"Wische vom linken Rand, um zwischen Text, Video und Audio zu wechseln, Artikel zu filtern, Tags zu durchsuchen und die Einstellungen zu öffnen. Dort startest du auch diese Tour erneut."</string>
-    <string name="onboarding_step3_title">"Navigationsmenü"</string>
-    <string name="onboarding_step4_body">"Bevorzugst du eine kompakte Liste oder Karten? Wechsle jederzeit über das Navigationsmenü zwischen Listen- und Kartenansicht."</string>
+    <string name="onboarding_step3_title">"Navigation"</string>
+    <string name="onboarding_step4_body">"Bevorzugst du eine kompakte Liste oder Karten? Wechsle jederzeit über das Zahnrad oben."</string>
     <string name="onboarding_step4_title">"Ansicht wechseln"</string>
     <string name="onboarding_step5_body">"Wische einen Artikel nach links, um ihn zu archivieren, als Favorit zu markieren oder zu löschen."</string>
     <string name="onboarding_step5_title">"Schnellaktionen"</string>

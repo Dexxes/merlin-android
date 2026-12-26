@@ -55,8 +55,8 @@
     <string name="android_login_error_failed">"Login failed"</string>
     <string name="android_login_error_invalidServerUrl">"Invalid server URL"</string>
     <string name="android_login_error_timeout">"Login timed out. Please try again."</string>
-    <string name="android_onboarding_navigationMenu_body">"Tap the menu button at the top left to filter articles, browse tags, and open Settings."</string>
-    <string name="android_onboarding_readerMenu_body">"While reading, tap the menu button in the bottom bar to share, edit article tags, set reminders, and more."</string>
+    <string name="android_onboarding_navigationMenu_body">"Use the dock at the bottom to switch between text, video, audio and files, choose a view and open your tags. Filters, reminders, settings and search are at the top."</string>
+    <string name="android_onboarding_readerMenu_body">"Under “…” in the dock: add to favorites, find in the article, read hands-free, edit tags, set reminders, and more. Next to it are back, archive and share."</string>
     <string name="android_onboarding_undo_body">"Archived or deleted something by accident? Tap Undo in the notice at the bottom of the screen."</string>
     <string name="android_onboarding_undo_title">"Undo"</string>
     <string name="android_progressEdge_bottom">"Bottom"</string>
@@ -476,7 +476,7 @@
     <string name="onboarding_retention_title">"Retention period"</string>
     <string name="onboarding_step1_body">"A quick tour of the most important features."</string>
     <string name="onboarding_step1_title">"Welcome to Merlin!"</string>
-    <string name="onboarding_step10_body">"Set a reminder so you don't forget to read an article. Find all reminders in the navigation menu."</string>
+    <string name="onboarding_step10_body">"Set a reminder so you don’t forget to read an article. You’ll find all reminders under the bell at the top."</string>
     <string name="onboarding_step10_title">"Reminders"</string>
     <string name="onboarding_step11_body">"Found broken formatting? Report the article so we can fix that."</string>
     <string name="onboarding_step11_bodyShare">"Found broken formatting? Tap Share at the bottom and report the article so we can fix that."</string>
@@ -488,8 +488,8 @@
     <string name="onboarding_step2_body">"Tap + to save any URL, or share links from your browser, messenger app, and other apps via the Share dialog."</string>
     <string name="onboarding_step2_title">"Add Articles"</string>
     <string name="onboarding_step3_body">"Swipe from the left edge to switch between Text, Video, and Audio, filter articles, browse tags, and open Settings. You can also restart this tour from there."</string>
-    <string name="onboarding_step3_title">"Navigation Menu"</string>
-    <string name="onboarding_step4_body">"Prefer a compact list or visual cards? Toggle between List and Card View anytime from the navigation menu."</string>
+    <string name="onboarding_step3_title">"Navigation"</string>
+    <string name="onboarding_step4_body">"Do you prefer a compact list or cards? Switch any time with the gear at the top."</string>
     <string name="onboarding_step4_title">"Switch View"</string>
     <string name="onboarding_step5_body">"Swipe any article to the left to archive it, mark it as a favorite, or delete it."</string>
     <string name="onboarding_step5_title">"Quick Actions"</string>

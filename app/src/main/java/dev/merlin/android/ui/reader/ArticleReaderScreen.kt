@@ -4,6 +4,8 @@ import dev.merlin.android.viewmodel.GeniosViewModel
 import dev.merlin.android.models.GeniosSearch
 import dev.merlin.android.models.GeniosLink
 import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalConfiguration
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.Typeface
@@ -45,45 +47,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.NotificationAdd
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -93,9 +72,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -128,7 +105,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -143,7 +119,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
@@ -176,10 +151,9 @@ import kotlin.math.roundToInt
  * des HTML-Inhalts in [ReaderWebView] (siehe `ReaderHtmlBuilder.buildHeaderHtml`)
  * und scrollt dadurch wie im iOS-Original ganz normal mit. Der
  * Fortschrittsbalken ([ProgressBarOverlay]) liegt als Overlay über dem
- * *gesamten* Bildschirm (siehe Kommentar an dessen Aufrufstelle), und ein
- * seitlicher [ModalNavigationDrawer] dient als Äquivalent zum iOS-Action-Sheet/-Menü
- * (volle Aktionsliste statt Swipe/Long-Press, siehe `ArticleCard`-Kommentar
- * für dieselbe Designentscheidung).
+ * *gesamten* Bildschirm (siehe Kommentar an dessen Aufrufstelle). Die Aktionen liegen wie
+ * unter iOS in zwei Menüs am schwebenden Dock ([ReaderDock]), im Querformat am
+ * [ReaderFanButton].
  *
  * Der Menüpunkt zum Erinnern öffnet [ReminderSheet], der zum Melden des Artikels öffnet
  * [ReportArticleSheet], ein Tap auf ein Bild im Reader öffnet [ImageLightboxScreen].
@@ -187,9 +161,8 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArticleReaderScreen(
-    // Kein sichtbarer Zurück-Button mehr (weder oben links noch in der Bottom-Bar): Zurück läuft
-    // über die System-Zurück-Geste/-Taste (NavHost → `popBackStack`) sowie über "Archivieren und
-    // zurück" und das Löschen eines Artikels.
+    // Zurück läuft über das Dock, die System-Zurück-Geste/-Taste (NavHost → `popBackStack`)
+    // sowie über "Archivieren und zurück" und das Löschen eines Artikels.
     onBack: () -> Unit,
     // Unterschied zu iOS: dort teilen sich Liste und Reader dieselbe `ArticlesViewModel`-
     // Instanz, hier nicht (siehe Architektur-Hinweis in Structure.md). Damit archivierte/
@@ -292,7 +265,11 @@ fun ArticleReaderScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    var openMenu by remember { mutableStateOf<ReaderMenu?>(null) }
+    var fanExpanded by remember { mutableStateOf(false) }
+    // Telefon im Querformat: wenig Höhe, der Fächer-Knopf ersetzt das Dock (iOS: compact height).
+    val configuration = LocalConfiguration.current
+    val isCompactLandscape = configuration.screenHeightDp < 480 && configuration.screenWidthDp > configuration.screenHeightDp
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Wiederherzustellende Leseposition (Fraktion 0..1) – wird vom ViewModel erst
@@ -380,8 +357,7 @@ fun ArticleReaderScreen(
     val downThresholdPx = with(density) { 40.dp.toPx() }
     val nearBottomThresholdPx = with(density) { 160.dp.toPx() }
 
-    // Freihand-Lesemodus (Äquivalent zu `autoScroll`/`handsFreeButton` in ArticleReaderView.swift).
-    val handsFreeButton by viewModel.handsFreeButton.collectAsState()
+    // Freihand-Lesemodus (Äquivalent zu `autoScroll` in ArticleReaderView.swift), Start im „…“-Menü.
     val autoScroll = remember(viewModel.articleId) { AutoScrollController() }
     LaunchedEffect(autoScroll) { autoScroll.slider = viewModel.handsFreeSpeed() }
     LaunchedEffect(webViewRef, autoScroll) {
@@ -396,11 +372,6 @@ fun ArticleReaderScreen(
         view.keepScreenOn = handsFreeRunning
         onDispose { view.keepScreenOn = false }
     }
-    // Im Erscheinungsbild ausgeschaltet → Modus beenden.
-    LaunchedEffect(handsFreeButton) {
-        if (!handsFreeButton) autoScroll.stop()
-    }
-
     // Kommentar-Kanal (nur merlin-nextcloud) nur offen halten, solange der Reader sichtbar ist.
     val commentsLifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(commentsLifecycle, viewModel) {
@@ -466,203 +437,100 @@ fun ArticleReaderScreen(
     // verkleinerten) Scaffold-Content-Bereich, sitzt er als Geschwister-Overlay außerhalb des
     // Scaffold in dieser Box, nicht innerhalb des Scaffold-Contents.
     Box(modifier = Modifier.fillMaxSize()) {
-    // ModalNavigationDrawer öffnet in Material3 ausschließlich von der Start-Kante (links in LTR) –
-    // es gibt keinen nativen "DrawerPosition"-Parameter für eine rechtsseitige Variante. Trick:
-    // den Drawer in einem RTL-LocalLayoutDirection einbetten (Start-Kante wird dadurch rechts),
-    // und sowohl drawerContent als auch den Hauptinhalt innen wieder auf LTR zurücksetzen, damit
-    // Texte/Icons nicht gespiegelt werden – nur der Drawer selbst öffnet von rechts.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        // Standardmäßig öffnet ModalNavigationDrawer per Edge-Swipe – das kollidiert mit dem
-        // WebView-Scrollen (jede Geste in Bildschirmnähe wird als Drawer-Aufziehen interpretiert).
-        // Das Action-Sheet unter iOS (ArticleReaderView.swift) öffnet ausschließlich per Button-Tap, nie
-        // per Wisch-Geste – daher hier ebenfalls deaktiviert; Öffnen weiterhin über den Menü-Button in der Bottom-Bar.
-        gesturesEnabled = drawerState.isOpen,
-        drawerContent = {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            ModalDrawerSheet {
-                Column(modifier = Modifier.padding(vertical = 12.dp)) {
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(if (article?.isFavorite == true) R.string.articleReader_sideMenu_removeFavorite else R.string.articleReader_sideMenu_addFavorite)) },
-                        icon = { Icon(if (article?.isFavorite == true) Icons.Filled.Star else Icons.Outlined.Star, contentDescription = null) },
-                        selected = false,
-                        onClick = { scope.launch { drawerState.close() }; viewModel.toggleFavorite() },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    if (article?.isPdf != true) {
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.articleReader_sideMenu_appearance)) },
-                            icon = { Icon(Icons.Filled.Palette, contentDescription = null) },
-                            selected = false,
-                            onClick = { scope.launch { drawerState.close() }; showAppearanceSheet = true },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
-                    // Datei-Einträge teilen die Datei selbst, alles andere den Link (FileShareService).
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.common_share)) },
-                        icon = { Icon(Icons.Filled.Share, contentDescription = null) },
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            article?.let(shareArticle)
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    // Metadaten von PDF-Datei-Einträgen: die WebView zeigt den Abschnitt bei allen
-                    // anderen Einträgen unter dem Inhalt, der native PDF-Reader nicht (wie iOS).
-                    pdfFileMetadata?.let { metadata ->
-                        NavigationDrawerItem(
-                            label = { Text(metadata.title.ifEmpty { stringResource(R.string.android_articleReader_metadata) }) },
-                            icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
-                            selected = false,
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                showFileMetadata = true
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.articleReader_sideMenu_openInBrowser)) },
-                        icon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            val url = article?.url ?: return@NavigationDrawerItem
-                            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    if (article?.isPdf != true) {
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.articleReader_sideMenu_openViaArchive)) },
-                            icon = { Icon(Icons.Filled.History, contentDescription = null) },
-                            selected = false,
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                val url = article?.url ?: return@NavigationDrawerItem
-                                val archiveUrl = "https://archive.ph/newest/$url"
-                                context.startActivity(Intent(Intent.ACTION_VIEW, archiveUrl.toUri()))
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.articleReader_sideMenu_copyLink)) },
-                        icon = { Icon(Icons.Filled.Link, contentDescription = null) },
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            article?.url?.let { url ->
-                                scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Link", url))) }
-                            }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.android_shareLink_menu)) },
-                        icon = { Icon(Icons.Filled.Public, contentDescription = null) },
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            showShareLinkSheet = true
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    // Kommentare (nur merlin-nextcloud): alle Threads des Artikels, Zähler wie iOS.
-                    if (commentState.isAvailable) {
-                        val count = commentState.totalCount
-                        NavigationDrawerItem(
-                            label = { Text(if (count > 0) stringResource(R.string.articleReader_comments_countLabel, count) else stringResource(R.string.articleReader_comments_title)) },
-                            icon = { Icon(Icons.AutoMirrored.Outlined.Comment, contentDescription = null) },
-                            selected = false,
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                commentFocus = CommentFocus()
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
-                    // Suche im Artikel: Text-Artikel mit Inhalt oder PDF (wie `canFind` auf iOS).
-                    val canFind = article?.let { if (it.isPdf) it.pdfSourceUrl != null else !it.content.isNullOrEmpty() } == true
-                    if (canFind) {
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.articleReader_sideMenu_find)) },
-                            icon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                            selected = false,
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                selectionRect = null
-                                tappedHighlightId = null
-                                showFind = true
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(if (article?.isArchived == true) R.string.articleReader_sideMenu_moveToReadingList else R.string.articleReader_sideMenu_archive)) },
-                        icon = { Icon(if (article?.isArchived == true) Icons.Filled.Inventory2 else Icons.Filled.Archive, contentDescription = null) },
-                        selected = false,
-                        onClick = { scope.launch { drawerState.close() }; viewModel.toggleArchive() },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.articleReader_sideMenu_editTags)) },
-                        icon = { Icon(Icons.Filled.Tag, contentDescription = null) },
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            viewModel.loadTags()
-                            showTagsSheet = true
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    if (article?.fileId != null) {
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(R.string.fileRename_menu)) },
-                            icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                            selected = false,
-                            onClick = { scope.launch { drawerState.close() }; showRenameDialog = true },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.articleReader_sideMenu_setReminder)) },
-                        icon = { Icon(Icons.Filled.NotificationAdd, contentDescription = null) },
-                        selected = false,
-                        onClick = { scope.launch { drawerState.close() }; showReminderSheet = true },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.articleReader_sideMenu_reportArticle)) },
-                        icon = { Icon(Icons.Filled.Flag, contentDescription = null) },
-                        selected = false,
-                        onClick = { scope.launch { drawerState.close() }; showReportSheet = true },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.common_delete)) },
-                        icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                        selected = false,
-                        onClick = { scope.launch { drawerState.close() }; viewModel.delete() },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
+    // Die beiden Menüs am Dock bzw. Fächer-Knopf; jeder Eintrag schließt erst Menü und Fächer.
+    fun closeMenus() {
+        openMenu = null
+        fanExpanded = false
+    }
+    fun openExternal(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+    }
+    fun archiveAndBack() {
+        if (article?.isArchived == false) viewModel.toggleArchive()
+        onBack()
+    }
+    val shareMenu: @Composable () -> Unit = {
+        ReaderShareMenuItems(
+            onShare = { closeMenus(); article?.let(shareArticle) },
+            onOpenInBrowser = { closeMenus(); article?.url?.let(::openExternal) },
+            onOpenViaArchive = if (article?.isPdf != true) {
+                { closeMenus(); article?.url?.let { openExternal("https://archive.ph/newest/$it") } }
+            } else {
+                null
+            },
+            onCopyLink = {
+                closeMenus()
+                article?.url?.let { url ->
+                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Link", url))) }
                 }
-            }
-            }
-        },
-    ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            },
+            onShareReadingView = { closeMenus(); showShareLinkSheet = true },
+            onReport = { closeMenus(); showReportSheet = true },
+        )
+    }
+    val actionMenu: @Composable () -> Unit = {
+        // Suche im Artikel: Text-Artikel mit Inhalt oder PDF (wie `canFind` auf iOS).
+        val canFind = article?.let { if (it.isPdf) it.pdfSourceUrl != null else !it.content.isNullOrEmpty() } == true
+        ReaderActionMenuItems(
+            isFavorite = article?.isFavorite == true,
+            onToggleFavorite = { closeMenus(); viewModel.toggleFavorite() },
+            onFind = if (canFind) {
+                {
+                    closeMenus()
+                    selectionRect = null
+                    tappedHighlightId = null
+                    showFind = true
+                }
+            } else {
+                null
+            },
+            // Kommentare nur mit merlin-nextcloud: alle Threads des Artikels, Zähler wie iOS.
+            onComments = if (commentState.isAvailable) {
+                { closeMenus(); commentFocus = CommentFocus() }
+            } else {
+                null
+            },
+            commentCount = commentState.totalCount,
+            onHandsFree = {
+                closeMenus()
+                selectionRect = null
+                infoPopover = null
+                showBottomBar = true
+                autoScroll.start()
+            },
+            onTags = { closeMenus(); viewModel.loadTags(); showTagsSheet = true },
+            onReminder = { closeMenus(); showReminderSheet = true },
+            onAppearance = if (article?.isPdf != true) {
+                { closeMenus(); showAppearanceSheet = true }
+            } else {
+                null
+            },
+            // Metadaten von PDF-Datei-Einträgen: die WebView zeigt den Abschnitt bei allen
+            // anderen Einträgen unter dem Inhalt, der native PDF-Reader nicht (wie iOS).
+            metadataTitle = pdfFileMetadata?.title,
+            onMetadata = { closeMenus(); showFileMetadata = true },
+            onUnarchive = if (article?.isArchived == true) {
+                { closeMenus(); viewModel.toggleArchive() }
+            } else {
+                null
+            },
+            onRename = if (article?.fileId != null) {
+                { closeMenus(); showRenameDialog = true }
+            } else {
+                null
+            },
+            onDelete = { closeMenus(); viewModel.delete() },
+        )
+    }
+    BackHandler(enabled = fanExpanded) { fanExpanded = false }
+
         Scaffold(
             containerColor = chromeColors.background,
             // Keine zusätzlichen Insets: SystemBarsFrame (MainActivity) hält den Inhalt bereits aus
             // Status- und Navigationsleiste heraus. Bei offener Zitat-Tafel läuft er bewusst randlos.
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            // Bewusst keine TopAppBar mehr: kein Zurück-Button (System-Zurück genügt), kein
-            // Favoriten-Stern (Favorisieren über das Seitenmenü) und das Menü sitzt rechts in der
-            // [ReaderBottomBar]. Der Titel existiert nur im scrollenden Header
+            // Bewusst keine TopAppBar: Zurück und die Aktionen liegen im schwebenden
+            // [ReaderDock]. Der Titel existiert nur im scrollenden Header
             // (siehe ReaderHtmlBuilder.buildHeaderHtml).
             snackbarHost = { SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) } },
         ) { padding ->
@@ -999,7 +867,8 @@ fun ArticleReaderScreen(
                                 // direkt die Top-Level-Überladung von `AnimatedVisibility`.
                                 AnimatedVisibility(
                                     // Im Freihand-Lesemodus steht statt der Bottom-Bar die Lesemodus-Leiste.
-                                    visible = showBottomBar || autoScroll.isActive,
+                                    // Im Querformat übernimmt der Fächer-Knopf.
+                                    visible = autoScroll.isActive || (showBottomBar && !isCompactLandscape),
                                     enter = slideInVertically(animationSpec = tween(200)) { it } + fadeIn(tween(200)),
                                     exit = slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(tween(200)),
                                     modifier = Modifier
@@ -1021,42 +890,50 @@ fun ArticleReaderScreen(
                                             onAccentColor = onAccentColor,
                                         )
                                     } else {
-                                        ReaderBottomBar(
-                                            onArchiveAndBack = {
-                                                if (!currentArticle.isArchived) viewModel.toggleArchive()
-                                                onBack()
-                                            },
-                                            onStartHandsFree = if (handsFreeButton) {
-                                                {
-                                                    selectionRect = null
-                                                    infoPopover = null
-                                                    showBottomBar = true
-                                                    autoScroll.start()
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                            onOpenMenu = { scope.launch { drawerState.open() } },
+                                        ReaderDock(
+                                            onBack = onBack,
+                                            onArchiveAndBack = ::archiveAndBack,
+                                            openMenu = openMenu,
+                                            onMenuChange = { openMenu = it },
                                             accentColor = accentColor,
                                             onAccentColor = onAccentColor,
+                                            shareMenu = shareMenu,
+                                            actionMenu = actionMenu,
                                         )
                                     }
+                                }
+                                if (isCompactLandscape && !autoScroll.isActive) {
+                                    ReaderFanButton(
+                                        expanded = fanExpanded,
+                                        onExpandedChange = { fanExpanded = it },
+                                        openMenu = openMenu,
+                                        onMenuChange = { openMenu = it },
+                                        onBack = onBack,
+                                        onArchiveAndBack = ::archiveAndBack,
+                                        onTags = { viewModel.loadTags(); showTagsSheet = true },
+                                        onAppearance = if (!currentArticle.isPdf) {
+                                            { showAppearanceSheet = true }
+                                        } else {
+                                            null
+                                        },
+                                        accentColor = accentColor,
+                                        onAccentColor = onAccentColor,
+                                        shareMenu = shareMenu,
+                                        actionMenu = actionMenu,
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-    }
-    }
 
     // Freihand-Lesemodus: alles, was den Motor anhalten soll, bis man selbst ▶ tippt – Auswahl bzw.
     // Farbleiste, Popover, Menü, Sheets, Dialoge, Lightbox und App im Hintergrund (Äquivalent zu
     // `handsFreeShouldPause` in ArticleReaderView.swift).
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val handsFreeShouldPause = selectionRect != null || infoPopover != null ||
-        drawerState.targetValue == DrawerValue.Open || showAppearanceSheet || showReminderSheet ||
+        openMenu != null || fanExpanded || showAppearanceSheet || showReminderSheet ||
         showReportSheet || showTagsSheet || showRenameDialog || showShareLinkSheet ||
         lightboxState != null || highlightToDelete != null || commentFocus != null || quoteSession != null ||
         !lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
@@ -1117,7 +994,7 @@ fun ArticleReaderScreen(
         }
     }
 
-    // Fortschrittsbalken als Geschwister-Overlay der Drawer/Scaffold-Hülle (siehe Kommentar an der
+    // Fortschrittsbalken als Geschwister-Overlay der Scaffold-Hülle (siehe Kommentar an der
     // äußeren Box oben) – `Modifier.fillMaxSize()` bezieht sich hier auf die volle Bildschirmgröße
     // dieses Composables, nicht auf den um die System-Insets verkleinerten Scaffold-Content-Bereich.
     if (progressEdge != ProgressEdge.OFF) {
@@ -1255,7 +1132,7 @@ private fun readerTypeface(appearance: ArticleReaderViewModel.Appearance): Typef
  *
  * [progress] ist bewusst ein Lambda und wird erst in der Draw-Phase (`drawBehind`) gelesen: der
  * Fortschritt ändert sich bei jedem Scroll-Event. Würde der Wert in einer Composition gelesen,
- * müsste bei jedem Frame der ganze `ArticleReaderScreen` (Drawer, Bottom-Bar, Reader-Wrapper)
+ * müsste bei jedem Frame der ganze `ArticleReaderScreen` (Dock, Reader-Wrapper)
  * neu komponiert werden – das war eine Hauptursache für ruckelndes Scrollen. So wird pro Frame
  * nur dieser Balken neu gezeichnet.
  */
@@ -1281,61 +1158,7 @@ private fun ProgressBarOverlay(edge: ProgressEdge, progress: () -> Float, colorH
 }
 
 /**
- * Reader-Bottom-Bar (abgeleitet von der iOS-`bottomBar` in ArticleReaderView.swift): gleich
- * breite Icon-Buttons ("Archivieren und zurück" links, optional Freihand-Lesen in der Mitte,
- * Menü rechts), getrennt durch Haarlinien, 54dp hoch. Wie unter iOS in der Akzentfarbe des Users
- * eingefärbt, Icons und Trennlinien in der darauf lesbaren Vordergrundfarbe (wie der Plakat-Header).
- * Der frühere Zurück-Button und "Archivieren und weiter" wurden entfernt; das Menü kam aus der
- * früheren TopAppBar hierher und öffnet den (rechtsseitigen) Drawer. Archiviert nur einseitig (nie
- * un-archivieren), wie im iOS-Original. [onStartHandsFree] == null blendet den Freihand-Button aus
- * (Schalter im Erscheinungsbild-Sheet).
- */
-@Composable
-internal fun ReaderBottomBar(
-    onArchiveAndBack: () -> Unit,
-    onStartHandsFree: (() -> Unit)?,
-    onOpenMenu: () -> Unit,
-    accentColor: Color,
-    onAccentColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val divider = onAccentColor.copy(alpha = 0.25f)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(54.dp)
-            .background(accentColor.copy(alpha = 0.97f)),
-    ) {
-        BottomBarButton(
-            icon = Icons.Filled.Archive,
-            contentDescription = stringResource(R.string.android_articleReader_archiveAndBack),
-            onClick = onArchiveAndBack,
-            tint = onAccentColor,
-            modifier = Modifier.weight(1f),
-        )
-        VerticalDivider(thickness = 0.5.dp, color = divider)
-        if (onStartHandsFree != null) {
-            BottomBarButton(
-                icon = Icons.Filled.KeyboardDoubleArrowDown,
-                contentDescription = stringResource(R.string.articleReader_handsFree_start),
-                onClick = onStartHandsFree,
-                tint = onAccentColor,
-                modifier = Modifier.weight(1f),
-            )
-            VerticalDivider(thickness = 0.5.dp, color = divider)
-        }
-        BottomBarButton(
-            icon = Icons.Filled.Menu,
-            contentDescription = stringResource(R.string.android_common_menu),
-            onClick = onOpenMenu,
-            tint = onAccentColor,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-/**
- * Freihand-Lesemodus: ersetzt die [ReaderBottomBar], solange der Modus an ist, in derselben Form
+ * Freihand-Lesemodus: ersetzt das [ReaderDock], solange der Modus an ist, in derselben Form
  * und Akzentfarbe (Äquivalent zur iOS-`handsFreeBar`):
  *
  *   ⏸ | 🚶 ━━━━━●━━━━━ 🏃 | ✕
@@ -1363,13 +1186,7 @@ private fun HandsFreeBar(
         },
     )
     val speedLabel = stringResource(R.string.articleReader_handsFree_speed)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(54.dp)
-            .background(accentColor.copy(alpha = 0.97f)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ReaderCapsule(accentColor, modifier) {
         BottomBarButton(
             icon = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
             contentDescription = stringResource(if (paused) R.string.articleReader_handsFree_resume else R.string.articleReader_handsFree_pause),
@@ -1683,7 +1500,7 @@ private fun FindBar(
 }
 
 /**
- * Farben für die native Chrome ([ReaderBottomBar]), passend zum
+ * Farben für die native Chrome ([ReaderDock]), passend zum
  * gewählten Reader-Theme statt zum System-Theme – Äquivalent zu den iOS-Farben `readerBgColor`/
  * `readerFgColor`/`readerButtonBgColor`/`readerSeparatorColor`/`readerFgMutedColor`
  * (ArticleReaderView.swift). `elevatedBackground` ist die etwas hellere/dunklere Fläche für

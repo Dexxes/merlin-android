@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +46,9 @@ import androidx.compose.material.icons.automirrored.filled.MenuOpen
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Link
@@ -55,13 +57,11 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BorderColor
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.NotificationAdd
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Devices
@@ -80,8 +80,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -132,7 +130,7 @@ import androidx.compose.ui.unit.dp
 import dev.merlin.android.R
 import dev.merlin.android.ui.reader.ACCENT_COLORS
 import dev.merlin.android.ui.reader.PosterColors
-import dev.merlin.android.ui.reader.ReaderBottomBar
+import dev.merlin.android.ui.reader.ReaderDock
 
 /*
  * App-Tour beim ersten Start, Gegenstück zu `OnboardingTourView.swift` (merlin-ios).
@@ -144,11 +142,10 @@ import dev.merlin.android.ui.reader.ReaderBottomBar
  * Demo-Reader mit Beispielartikel, Bottom-Bar und Seitenmenü, weil die Tour über der Liste liegt.
  *
  * Abweichungen von iOS, weil Android anders bedient wird:
- * - Navigations- und Lesemenü öffnen per Button statt per Wisch vom Rand (eigene Texte im
- *   `android.onboarding`-Namespace von merlin-translations).
+ * - Eigene Texte zu Dock und Lesemenü im `android.onboarding`-Namespace von merlin-translations.
  * - Statt „Schütteln zum Rückgängigmachen“ erklärt die Tour den Rückgängig-Button der Snackbar.
- * - Die Navigationsmenü-Schritte öffnen das echte Seitenmenü der Liste; Lesemenü und Bottom-Bar
- *   sind dieselben wie im Reader ([ReaderBottomBar], Einträge wie in `ArticleReaderScreen`).
+ * - Das Reader-Dock ist dasselbe wie im Reader ([ReaderDock]), die beiden Menüs werden mit
+ *   denselben Einträgen nachgezeichnet.
  * - Wischgesten gibt es nur in der Listenansicht, die beiden Wisch-Schritte entfallen in der
  *   Kartenansicht.
  * - Einen Löschfrist-Schritt gibt es (noch) nicht, die Android-App kennt die Server-Löschfrist nicht.
@@ -158,14 +155,14 @@ import dev.merlin.android.ui.reader.ReaderBottomBar
 private enum class TourPhase {
     /** Die echte Artikelliste. */
     LIST,
-    /** Die echte Artikelliste mit geöffnetem Seitenmenü. */
-    LIST_DRAWER,
     /** Die echte Artikelliste mit Rückgängig-Snackbar. */
     UNDO,
-    /** Demo-Reader mit Bottom-Bar. */
+    /** Demo-Reader mit Dock. */
     READER,
-    /** Demo-Reader mit geöffnetem Seitenmenü. */
+    /** Demo-Reader mit geöffnetem „…“-Menü. */
     READER_MENU,
+    /** Demo-Reader mit geöffnetem Teilen-Menü. */
+    READER_SHARE_MENU,
     /** Demo-Reader mit markiertem Text. */
     HIGHLIGHTS,
 }
@@ -173,13 +170,13 @@ private enum class TourPhase {
 /** Elemente, die die Tour hervorheben kann. Die ersten drei liefert die echte Artikelliste. */
 enum class TourAnchor {
     PLUS_BUTTON,
-    MENU_BUTTON,
+    DOCK,
     FIRST_ARTICLE,
-    LIST_DRAWER,
+    /** Zahnrad, in dessen Menü die Ansicht gewechselt wird. */
     VIEW_TOGGLE,
     DEMO_UNDO_SNACKBAR,
     DEMO_READER_MENU_BUTTON,
-    DEMO_READER_MENU,
+    DEMO_READER_SHARE_BUTTON,
     DEMO_MENU_APPEARANCE,
     DEMO_MENU_TAGS,
     DEMO_MENU_REMINDER,
@@ -208,15 +205,15 @@ private data class TourStep(
 private fun tourSteps(isCardView: Boolean, showGenios: Boolean): List<TourStep> = listOf(
     TourStep(Icons.Filled.WavingHand, R.string.onboarding_step1_title, R.string.onboarding_step1_body, TourPhase.LIST, null),
     TourStep(Icons.Filled.AddCircleOutline, R.string.onboarding_step2_title, R.string.onboarding_step2_body, TourPhase.LIST, TourAnchor.PLUS_BUTTON, circularSpotlight = true),
-    TourStep(Icons.Filled.Menu, R.string.onboarding_step3_title, R.string.android_onboarding_navigationMenu_body, TourPhase.LIST_DRAWER, TourAnchor.LIST_DRAWER),
-    TourStep(Icons.Filled.GridView, R.string.onboarding_step4_title, R.string.onboarding_step4_body, TourPhase.LIST_DRAWER, TourAnchor.VIEW_TOGGLE),
+    TourStep(Icons.Filled.Dashboard, R.string.onboarding_step3_title, R.string.android_onboarding_navigationMenu_body, TourPhase.LIST, TourAnchor.DOCK),
+    TourStep(Icons.Filled.GridView, R.string.onboarding_step4_title, R.string.onboarding_step4_body, TourPhase.LIST, TourAnchor.VIEW_TOGGLE, circularSpotlight = true),
     TourStep(Icons.Filled.SwipeLeft, R.string.onboarding_step5_title, R.string.onboarding_step5_body, TourPhase.LIST, TourAnchor.FIRST_ARTICLE, listViewOnly = true),
     TourStep(Icons.Filled.SwipeRight, R.string.onboarding_step6_title, R.string.onboarding_step6_body, TourPhase.LIST, TourAnchor.FIRST_ARTICLE, listViewOnly = true),
     TourStep(Icons.AutoMirrored.Filled.MenuOpen, R.string.onboarding_step7_title, R.string.android_onboarding_readerMenu_body, TourPhase.READER, TourAnchor.DEMO_READER_MENU_BUTTON),
     TourStep(Icons.Filled.FormatSize, R.string.onboarding_step8_title, R.string.onboarding_step8_body, TourPhase.READER_MENU, TourAnchor.DEMO_MENU_APPEARANCE),
     TourStep(Icons.Filled.Tag, R.string.onboarding_step9_title, R.string.onboarding_step9_body, TourPhase.READER_MENU, TourAnchor.DEMO_MENU_TAGS),
     TourStep(Icons.Filled.Notifications, R.string.onboarding_step10_title, R.string.onboarding_step10_body, TourPhase.READER_MENU, TourAnchor.DEMO_MENU_REMINDER),
-    TourStep(Icons.Filled.Flag, R.string.onboarding_step11_title, R.string.onboarding_step11_body, TourPhase.READER_MENU, TourAnchor.DEMO_MENU_REPORT),
+    TourStep(Icons.Filled.Flag, R.string.onboarding_step11_title, R.string.onboarding_step11_bodyShare, TourPhase.READER_SHARE_MENU, TourAnchor.DEMO_MENU_REPORT),
     TourStep(Icons.Filled.BorderColor, R.string.onboarding_step12_title, R.string.onboarding_step12_body, TourPhase.HIGHLIGHTS, TourAnchor.DEMO_HIGHLIGHT),
     TourStep(Icons.AutoMirrored.Filled.Undo, R.string.android_onboarding_undo_title, R.string.android_onboarding_undo_body, TourPhase.UNDO, TourAnchor.DEMO_UNDO_SNACKBAR),
     TourStep(Icons.Filled.Devices, R.string.onboarding_crossPromo_title, R.string.onboarding_crossPromo_body, TourPhase.LIST, null, showsCrossPromo = true),
@@ -248,14 +245,10 @@ fun OnboardingTourOverlay(
     anchors: TourAnchors,
     isCardView: Boolean,
     accentColorHex: String,
-    /** Freihand-Button in der Reader-Bottom-Bar (Einstellung im Erscheinungsbild). */
-    showHandsFreeButton: Boolean,
     /** Kommentare im Lesemenü (nur merlin-nextcloud). */
     showComments: Boolean,
     /** Web-Oberfläche des angemeldeten Servers für den Schritt „Zusammenspiel“, null ohne Server. */
     webUrl: String?,
-    /** Öffnet bzw. schließt das echte Seitenmenü der Artikelliste. */
-    onListDrawerVisibleChange: (Boolean) -> Unit,
     onAccentColorChange: (String) -> Unit,
     onAccentColorCommit: () -> Unit,
     onFinish: () -> Unit,
@@ -283,11 +276,6 @@ fun OnboardingTourOverlay(
         onFinish()
     }
 
-    // Navigationsmenü-Schritte zeigen das echte Seitenmenü; beim Verlassen (auch Überspringen) schließen.
-    val wantsDrawer = step.phase == TourPhase.LIST_DRAWER
-    LaunchedEffect(wantsDrawer) { onListDrawerVisibleChange(wantsDrawer) }
-    DisposableEffect(Unit) { onDispose { onListDrawerVisibleChange(false) } }
-
     // System-Zurück blättert zurück, im ersten Schritt beendet es die Tour.
     BackHandler {
         if (index > 0) stepIndex = index - 1 else finish()
@@ -311,15 +299,15 @@ fun OnboardingTourOverlay(
 
         // Ebene 1: Demo-Inhalt hinter der Abdunkelung (in der Listen-Phase scheint die echte Liste durch).
         when (step.phase) {
-            TourPhase.LIST, TourPhase.LIST_DRAWER -> Unit
+            TourPhase.LIST -> Unit
             TourPhase.UNDO -> DemoUndoSnackbar(anchors)
             else -> DemoReader(
                 anchors = anchors,
                 accentColorHex = accentColorHex,
-                showHandsFreeButton = showHandsFreeButton,
                 showComments = showComments,
                 activeAnchor = step.anchor,
                 showMenu = step.phase == TourPhase.READER_MENU,
+                showShareMenu = step.phase == TourPhase.READER_SHARE_MENU,
                 showHighlight = step.phase == TourPhase.HIGHLIGHTS,
             )
         }
@@ -359,7 +347,7 @@ fun OnboardingTourOverlay(
         }
 
         // Ebene 3: Karte. Unten, außer das Hervorgehobene liegt in der unteren Hälfte
-        // (bildschirmhohe Elemente wie das Seitenmenü zählen nicht).
+        // (bildschirmhohe Elemente zählen nicht).
         val cardOnTop = spotTarget != null &&
             spotTarget.height < heightPx * 0.6f &&
             spotTarget.center.y > heightPx / 2
@@ -664,18 +652,17 @@ private fun DemoUndoSnackbar(anchors: TourAnchors) {
 // MARK: – Demo-Reader
 
 /**
- * Beispielartikel mit der echten [ReaderBottomBar], optional mit geöffnetem Lesemenü (von
- * rechts, dieselben Einträge wie in `ArticleReaderScreen` für einen Text-Artikel) oder
- * markiertem Satz. Texte aus `onboarding.demo.*`.
+ * Beispielartikel mit dem echten [ReaderDock], optional mit geöffnetem „…“- oder Teilen-Menü
+ * (dieselben Einträge wie im Reader für einen Text-Artikel) oder markiertem Satz. Texte aus `onboarding.demo.*`.
  */
 @Composable
 private fun DemoReader(
     anchors: TourAnchors,
     accentColorHex: String,
-    showHandsFreeButton: Boolean,
     showComments: Boolean,
     activeAnchor: TourAnchor?,
     showMenu: Boolean,
+    showShareMenu: Boolean,
     showHighlight: Boolean,
 ) {
     val accent = remember(accentColorHex) { parseHexColor(accentColorHex).copy(alpha = 1f) }
@@ -744,92 +731,87 @@ private fun DemoReader(
             }
         }
 
-        // Die echte Bottom-Bar (Archivieren | Freihand | Menü), hier ohne Funktion.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-        ) {
-            ReaderBottomBar(
-                onArchiveAndBack = {},
-                onStartHandsFree = if (showHandsFreeButton) ({}) else null,
-                onOpenMenu = {},
-                accentColor = accent,
-                onAccentColor = onAccent,
-            )
-            // Spotlight auf das rechte Drittel bzw. die rechte Hälfte (Menü-Button).
-            Row(Modifier.matchParentSize()) {
-                Spacer(Modifier.weight(if (showHandsFreeButton) 2f else 1f))
-                Box(Modifier.weight(1f).fillMaxHeight().tourAnchor(anchors, TourAnchor.DEMO_READER_MENU_BUTTON))
-            }
-        }
+        // Das echte Dock, hier ohne Funktion.
+        ReaderDock(
+            onBack = {},
+            onArchiveAndBack = {},
+            openMenu = null,
+            onMenuChange = {},
+            accentColor = accent,
+            onAccentColor = onAccent,
+            shareModifier = Modifier.tourAnchor(anchors, TourAnchor.DEMO_READER_SHARE_BUTTON),
+            moreModifier = Modifier.tourAnchor(anchors, TourAnchor.DEMO_READER_MENU_BUTTON),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
 
-        if (showMenu) {
+        if (showMenu || showShareMenu) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
             DemoReaderMenu(
                 anchors = anchors,
                 activeAnchor = activeAnchor,
+                showShare = showShareMenu,
                 showComments = showComments,
-                modifier = Modifier.align(Alignment.CenterEnd),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 78.dp),
             )
         }
     }
 }
 
-/** Lesemenü wie in `ArticleReaderScreen` (Text-Artikel): gleiche Einträge, Reihenfolge, Symbole. */
+/** „…“- bzw. Teilen-Menü wie im Reader (Text-Artikel): gleiche Einträge, Reihenfolge, Symbole. */
 @Composable
 private fun DemoReaderMenu(
     anchors: TourAnchors,
     activeAnchor: TourAnchor?,
+    showShare: Boolean,
     showComments: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val requesters = remember { TourAnchor.entries.associateWith { BringIntoViewRequester() } }
     // Auf kleinen Bildschirmen passt das Menü nicht ganz: den erklärten Eintrag hineinscrollen.
-    LaunchedEffect(activeAnchor) {
+    LaunchedEffect(activeAnchor, showShare) {
         activeAnchor?.let { requesters[it]?.bringIntoView() }
     }
-    ModalDrawerSheet(
-        drawerShape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
-        modifier = modifier.fillMaxHeight(),
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 8.dp,
+        modifier = modifier.width(260.dp).heightIn(max = 520.dp),
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
             @Composable
             fun item(icon: ImageVector, label: String, anchor: TourAnchor? = null) {
-                NavigationDrawerItem(
-                    label = { Text(label) },
-                    icon = { Icon(icon, contentDescription = null) },
-                    selected = false,
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    leadingIcon = { Icon(icon, contentDescription = null) },
                     onClick = {},
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .then(
-                            if (anchor != null) {
-                                Modifier
-                                    .bringIntoViewRequester(requesters.getValue(anchor))
-                                    .tourAnchor(anchors, anchor)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                    modifier = if (anchor != null) {
+                        Modifier
+                            .bringIntoViewRequester(requesters.getValue(anchor))
+                            .tourAnchor(anchors, anchor)
+                    } else {
+                        Modifier
+                    },
                 )
             }
-            item(Icons.Outlined.Star, stringResource(R.string.articleReader_sideMenu_addFavorite))
-            item(Icons.Filled.Palette, stringResource(R.string.articleReader_sideMenu_appearance), TourAnchor.DEMO_MENU_APPEARANCE)
-            item(Icons.Filled.Share, stringResource(R.string.common_share))
-            item(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.articleReader_sideMenu_openInBrowser))
-            item(Icons.Filled.History, stringResource(R.string.articleReader_sideMenu_openViaArchive))
-            item(Icons.Filled.Link, stringResource(R.string.articleReader_sideMenu_copyLink))
-            item(Icons.Filled.Public, stringResource(R.string.android_shareLink_menu))
-            if (showComments) {
-                item(Icons.AutoMirrored.Outlined.Comment, stringResource(R.string.articleReader_comments_title))
+            if (showShare) {
+                item(Icons.Filled.Share, stringResource(R.string.common_share))
+                item(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.articleReader_sideMenu_openInBrowser))
+                item(Icons.Filled.History, stringResource(R.string.articleReader_sideMenu_openViaArchive))
+                item(Icons.Filled.Link, stringResource(R.string.articleReader_sideMenu_copyLink))
+                item(Icons.Filled.Public, stringResource(R.string.android_shareLink_menu))
+                item(Icons.Filled.Flag, stringResource(R.string.articleReader_sideMenu_reportArticle), TourAnchor.DEMO_MENU_REPORT)
+            } else {
+                item(Icons.Outlined.Star, stringResource(R.string.articleReader_sideMenu_addFavorite))
+                item(Icons.Filled.Search, stringResource(R.string.articleReader_sideMenu_find))
+                if (showComments) {
+                    item(Icons.AutoMirrored.Outlined.Comment, stringResource(R.string.articleReader_comments_title))
+                }
+                item(Icons.Filled.KeyboardDoubleArrowDown, stringResource(R.string.articleReader_handsFree_start))
+                item(Icons.Filled.Tag, stringResource(R.string.articleReader_sideMenu_editTags), TourAnchor.DEMO_MENU_TAGS)
+                item(Icons.Filled.NotificationAdd, stringResource(R.string.articleReader_sideMenu_setReminder), TourAnchor.DEMO_MENU_REMINDER)
+                item(Icons.Filled.FormatSize, stringResource(R.string.articleReader_sideMenu_appearance), TourAnchor.DEMO_MENU_APPEARANCE)
+                item(Icons.Filled.Delete, stringResource(R.string.common_delete))
             }
-            item(Icons.Filled.Search, stringResource(R.string.articleReader_sideMenu_find))
-            item(Icons.Filled.Archive, stringResource(R.string.articleReader_sideMenu_archive))
-            item(Icons.Filled.Tag, stringResource(R.string.articleReader_sideMenu_editTags), TourAnchor.DEMO_MENU_TAGS)
-            item(Icons.Filled.NotificationAdd, stringResource(R.string.articleReader_sideMenu_setReminder), TourAnchor.DEMO_MENU_REMINDER)
-            item(Icons.Filled.Flag, stringResource(R.string.articleReader_sideMenu_reportArticle), TourAnchor.DEMO_MENU_REPORT)
-            item(Icons.Filled.Delete, stringResource(R.string.common_delete))
         }
     }
 }
