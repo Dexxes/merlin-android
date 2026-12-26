@@ -1,5 +1,7 @@
 package dev.merlin.android.ui.reader
 
+import dev.merlin.android.ui.components.TtsPanel
+import dev.merlin.android.viewmodel.TtsViewModel
 import dev.merlin.android.viewmodel.GeniosViewModel
 import dev.merlin.android.models.GeniosSearch
 import dev.merlin.android.models.GeniosLink
@@ -178,7 +180,9 @@ fun ArticleReaderScreen(
     onNavigateToSiteCredentials: (domain: String) -> Unit = {},
     viewModel: ArticleReaderViewModel = hiltViewModel(),
     geniosViewModel: GeniosViewModel = hiltViewModel(),
+    ttsViewModel: TtsViewModel = hiltViewModel(),
 ) {
+    val ttsState by ttsViewModel.state.collectAsState()
     val article by viewModel.article.collectAsState()
     val geniosLibraries by geniosViewModel.libraries.collectAsState()
     val geniosSelectedIds by geniosViewModel.selectedIds.collectAsState()
@@ -400,6 +404,14 @@ fun ArticleReaderScreen(
             null,
         )
     }
+    // Nur eine Tonquelle: läuft das Vorlesen an, pausieren Videos und Audios im Artikeltext.
+    // Umgekehrt nimmt deren Wiedergabe dem Vorlesen den Audiofokus.
+    val isReadingAloud = ttsState.isActive && !ttsState.isPaused
+    LaunchedEffect(webViewRef, isReadingAloud) {
+        if (isReadingAloud) {
+            webViewRef?.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(m){m.pause()})", null)
+        }
+    }
     LaunchedEffect(webViewRef) {
         webViewRef?.let { webView -> documentActions = WebViewDocumentActions(webView) { findResult = it } }
     }
@@ -492,6 +504,10 @@ fun ArticleReaderScreen(
                 null
             },
             commentCount = commentState.totalCount,
+            onReadAloud = article?.takeIf { !it.isPdf }?.let { current ->
+                { closeMenus(); ttsViewModel.toggleReadAloud(current) }
+            },
+            isReadingAloud = ttsState.isActive,
             onHandsFree = {
                 closeMenus()
                 selectionRect = null
@@ -864,15 +880,9 @@ fun ArticleReaderScreen(
                                 // Äquivalent zur iOS-`bottomBar` (ArticleReaderView.swift): als Overlay
                                 // positioniert (nicht den Scroll-Inhalt verdrängend), per
                                 // `.move(edge: .bottom).combined(with: .opacity)` ein-/ausgeblendet.
-                                // Hier ist nur `BoxScope` als impliziter Receiver aktiv (kein
-                                // `ColumnScope`/`RowScope`), daher greift ohne Paketqualifizierung
-                                // direkt die Top-Level-Überladung von `AnimatedVisibility`.
-                                AnimatedVisibility(
-                                    // Im Freihand-Lesemodus steht statt der Bottom-Bar die Lesemodus-Leiste.
-                                    // Im Querformat übernimmt der Fächer-Knopf.
-                                    visible = autoScroll.isActive || (showBottomBar && !isCompactLandscape),
-                                    enter = slideInVertically(animationSpec = tween(200)) { it } + fadeIn(tween(200)),
-                                    exit = slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(tween(200)),
+                                // Darunter liegt, solange vorgelesen wird, der Vorlese-Player (wie iOS).
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .onSizeChanged {
@@ -880,27 +890,51 @@ fun ArticleReaderScreen(
                                             if (it.height > 0) readerBarReservedPx = it.height
                                         },
                                 ) {
-                                    if (autoScroll.isActive) {
-                                        HandsFreeBar(
-                                            controller = autoScroll,
-                                            onSpeedChangeFinished = { viewModel.saveHandsFreeSpeed(autoScroll.slider) },
-                                            onStop = {
-                                                autoScroll.stop()
-                                                showBottomBar = true
-                                            },
+                                    AnimatedVisibility(
+                                        // Im Freihand-Lesemodus steht statt der Bottom-Bar die Lesemodus-Leiste.
+                                        // Im Querformat übernimmt der Fächer-Knopf.
+                                        visible = autoScroll.isActive || (showBottomBar && !isCompactLandscape),
+                                        enter = slideInVertically(animationSpec = tween(200)) { it } + fadeIn(tween(200)),
+                                        exit = slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(tween(200)),
+                                    ) {
+                                        if (autoScroll.isActive) {
+                                            HandsFreeBar(
+                                                controller = autoScroll,
+                                                onSpeedChangeFinished = { viewModel.saveHandsFreeSpeed(autoScroll.slider) },
+                                                onStop = {
+                                                    autoScroll.stop()
+                                                    showBottomBar = true
+                                                },
+                                                accentColor = accentColor,
+                                                onAccentColor = onAccentColor,
+                                            )
+                                        } else {
+                                            ReaderDock(
+                                                onBack = onBack,
+                                                onArchiveAndBack = ::archiveAndBack,
+                                                openMenu = openMenu,
+                                                onMenuChange = { openMenu = it },
+                                                accentColor = accentColor,
+                                                onAccentColor = onAccentColor,
+                                                shareMenu = shareMenu,
+                                                actionMenu = actionMenu,
+                                            )
+                                        }
+                                    }
+                                    // Der Vorlese-Player bleibt stehen, auch wenn das Dock wegscrollt.
+                                    if (ttsState.isActive) {
+                                        TtsPanel(
+                                            state = ttsState,
                                             accentColor = accentColor,
                                             onAccentColor = onAccentColor,
-                                        )
-                                    } else {
-                                        ReaderDock(
-                                            onBack = onBack,
-                                            onArchiveAndBack = ::archiveAndBack,
-                                            openMenu = openMenu,
-                                            onMenuChange = { openMenu = it },
-                                            accentColor = accentColor,
-                                            onAccentColor = onAccentColor,
-                                            shareMenu = shareMenu,
-                                            actionMenu = actionMenu,
+                                            onTogglePlayPause = ttsViewModel::togglePlayPause,
+                                            onStop = ttsViewModel::stop,
+                                            // Im Querformat Platz für den Fächer-Knopf lassen.
+                                            modifier = Modifier.padding(
+                                                start = 20.dp,
+                                                end = if (isCompactLandscape) 90.dp else 20.dp,
+                                                bottom = 12.dp,
+                                            ),
                                         )
                                     }
                                 }

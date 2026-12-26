@@ -99,12 +99,15 @@ dependencies {
     // dieselbe Version, die Coil 2.7 ohnehin transitiv mitbringt
     implementation("androidx.exifinterface:exifinterface:1.3.7")
 
-    // Bilder / TTS
+    // Bilder / Medien
     implementation("io.coil-kt:coil:2.7.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.10.1")
     // PlayerView (ARD/ZDF/3sat/Arte-Wiedergabe, siehe NativeVideoPlayerCard.kt)
     implementation("androidx.media3:media3-ui:1.10.1")
+    // Vorlesefunktion (tts/TtsService.kt): Wiedergabe im Vordergrunddienst, Stream über OkHttp.
+    implementation("androidx.media3:media3-session:1.10.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.10.1")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

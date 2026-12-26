@@ -1,5 +1,6 @@
 package dev.merlin.android.ui.tour
 
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -806,6 +807,7 @@ private fun DemoReaderMenu(
                 if (showComments) {
                     item(Icons.AutoMirrored.Outlined.Comment, stringResource(R.string.articleReader_topMenu_showComments))
                 }
+                item(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.articleReader_sideMenu_startReadAloud))
                 item(Icons.Filled.KeyboardDoubleArrowDown, stringResource(R.string.articleReader_handsFree_start))
                 item(Icons.Filled.Tag, stringResource(R.string.articleReader_sideMenu_editTags), TourAnchor.DEMO_MENU_TAGS)
                 item(Icons.Filled.NotificationAdd, stringResource(R.string.articleReader_sideMenu_setReminder), TourAnchor.DEMO_MENU_REMINDER)

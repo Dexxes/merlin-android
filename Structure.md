@@ -8,7 +8,7 @@ Share-Funktionalität (Abschnitt 10) fertig; im Reader zusätzlich
 Rest) sowie die eigenständige `RemindersScreen`-Übersicht fertig. Die
 `SettingsScreen` (Login/Logout, Verbindungstest, Präferenzen, Cache,
 Entwicklermodus) ist ebenfalls fertig und in die Navigation eingehängt.
-TTS-Panel und `OnboardingTour` fehlen noch.
+Die Vorlesefunktion (`tts/`) ist vorhanden.
 Unterstützt bereits **beide** Backends (Nextcloud und den unabhängigen
 `merlin-server`) über `CredentialsStore.BackendKind` (`NEXTCLOUD`/`STANDALONE`,
 Äquivalent zu iOS' `CredentialsStore.BackendKind`) mit Auswahl in Onboarding-
@@ -131,7 +131,7 @@ Adaptive-Vordergrund 108/162/216/324/432px (jeweils mdpi→xxxhdpi).
 |---|---|
 | `MerlinApi.kt` | Retrofit-Interface auf Basis von `merlin-api.yaml`: Artikel-CRUD/-Suche/-Counts, Read/Favorite/Archive-Toggle, Tags-CRUD (inkl. `moveTag` über `parentId`, `deleteTag` mit `deletedIds`), Tag-Zuordnung, `renameFile` (`PUT /api/articles/{id}/file-name`), Settings, `/video-stream` (ARD/ZDF/3sat/Arte-Stream-Auflösung, siehe `ui/reader/NativeVideoPlayerCard.kt`), Paywall-Site-Zugangsdaten (`/api/user/site-credentials`, siehe eigener Abschnitt unten). SSE-Stream (`articleUpdateStream`) bewusst ausgeklammert – eigener Task |
 | `AuthInterceptor.kt` | OkHttp-Interceptor für HTTP-Basic-Auth; `CredentialsProvider`-Interface als Abstraktion, jetzt von `CredentialsStore` implementiert |
-| `CredentialsStore.kt` | Äquivalent zu `CredentialsStore.swift`: `nextcloudUrl`/`username`/`appPassword` verschlüsselt via `EncryptedSharedPreferences` (Android-Keystore-backed); implementiert `CredentialsProvider` direkt. Keine Shared-Access-Group nötig (anders als iOS), da Hauptapp und künftiges Share-Target dieselbe App-UID nutzen. Enthält zusätzlich `BackendKind`-Enum (`NEXTCLOUD`/`STANDALONE`) für den unabhängigen `merlin-server` als zweites Backend; `supportsNextcloudOnlyFeatures` blendet darüber TTS/SSE/Settings-Sync/Public-Share/YouTube-Embed-Proxy für `STANDALONE` aus. Default `NEXTCLOUD`, bleibt bei `clearCredentials()` bewusst erhalten (Vorbelegung für die nächste Anmeldung) |
+| `CredentialsStore.kt` | Äquivalent zu `CredentialsStore.swift`: `nextcloudUrl`/`username`/`appPassword` verschlüsselt via `EncryptedSharedPreferences` (Android-Keystore-backed); implementiert `CredentialsProvider` direkt. Keine Shared-Access-Group nötig (anders als iOS), da Hauptapp und künftiges Share-Target dieselbe App-UID nutzen. Enthält zusätzlich `BackendKind`-Enum (`NEXTCLOUD`/`STANDALONE`) für den unabhängigen `merlin-server` als zweites Backend; `supportsNextcloudOnlyFeatures` blendet darüber SSE/Settings-Sync/Public-Share/YouTube-Embed-Proxy für `STANDALONE` aus. Default `NEXTCLOUD`, bleibt bei `clearCredentials()` bewusst erhalten (Vorbelegung für die nächste Anmeldung) |
 | `BaseUrlInterceptor.kt` | Schreibt Scheme/Host/Port (und ggf. Unterpfad) jeder Anfrage zur Laufzeit auf die in `CredentialsStore.nextcloudUrl` hinterlegte Server-URL um, da Retrofits `baseUrl` nur als nie angefragter Platzhalter dient. Bei `BackendKind.STANDALONE` wird zusätzlich das Nextcloud-App-Routing-Präfix `/index.php/apps/merlin` aus dem Pfad entfernt, da `merlin-server` dieselben API-Pfade direkt unter `/api` anbietet (siehe `merlin-server/public/index.php`) |
 | `NetworkModule.kt` | Hilt-Modul: `Json`, `OkHttpClient` (mit `BaseUrlInterceptor` + `AuthInterceptor`), `Retrofit`, `MerlinApi` |
 
@@ -274,8 +274,7 @@ Teil von Abschnitt 9 (Reader), analog zur Offline-Mutation-Queue aus Abschnitt 4
 Abschnitt 9, Teil 2 aus `todo.md` – Äquivalent zu `ArticleReaderView.swift`. **v1
 bewusst ausgeklammert**, mittlerweile vollständig nachgezogen: `ReminderSheet`,
 `ImageLightboxScreen` und `ReportArticleSheet`/`ReportService.kt` sind fertig
-(siehe unten). Einzig das TTS-Panel bleibt zurückgestellt (Abschnitt 7,
-eigener Task).
+(siehe unten). Vorlese-Player und -Dienst: siehe Abschnitt „Vorlesefunktion“.
 
 | Datei | Zweck |
 |---|---|
@@ -454,9 +453,19 @@ navigiert über den neuen `onNavigateToSiteCredentials`-Parameter zu
 mit derselben URL neu an, analog zu iOS' Retry-Verhalten, dann wird der
 Reader wie bei `delete()` verlassen).
 
+## Vorlesefunktion (`tts/`)
+
+| Datei | Zweck |
+|---|---|
+| `tts/TtsService.kt` | media3-`MediaSessionService` (Vordergrunddienst `mediaPlayback`): spielt den MP3-Stream von `…/articles/{id}/tts` über den OkHttp-Client der App, lädt ihn vollständig vor, ohne Wiederholversuche; Audiofokus, Pause bei abgezogenem Kopfhörer, Benachrichtigung mit Stopp-Knopf, Ladeschritte und Fehlermeldungen |
+| `tts/TtsController.kt` | Steuerung aus der Oberfläche über einen `MediaController`, Dauer geschätzt aus der Lesezeit |
+| `tts/TtsStore.kt` | Gemeinsamer Stand (`TtsState`) von Dienst und Oberfläche |
+| `tts/TtsLanguage.kt` | Sprache (de, en, es, fr, it) über häufige Wörter, ohne ML Kit (F-Droid) |
+| `viewmodel/TtsViewModel.kt`, `ui/components/TtsPlayerViews.kt` | Zugang für Reader und Liste; Player-Kapsel am Dock und Mini-Player der Liste |
+
 ## Bewusst noch nicht angelegt
 
-Siehe `todo.md` für die vollständige Liste; insbesondere fehlen noch: TTS-Pipeline (Media3) und der `OnboardingTour`-Screen (inkl. der UI-seitige Notification-Permission-Prompt), SSE-Client.
+Siehe `todo.md` für die vollständige Liste; insbesondere fehlen noch: der SSE-Client.
 
 ## Bekannte offene Punkte für den ersten Android-Studio-Sync
 

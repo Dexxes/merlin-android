@@ -1,5 +1,6 @@
 package dev.merlin.android.ui.reader
 
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -201,6 +202,9 @@ internal fun ReaderActionMenuItems(
     onFind: (() -> Unit)?,
     onComments: (() -> Unit)?,
     commentCount: Int,
+    /** `null` blendet den Eintrag aus (PDF hat keinen Text zum Vorlesen). */
+    onReadAloud: (() -> Unit)?,
+    isReadingAloud: Boolean,
     onHandsFree: () -> Unit,
     onTags: () -> Unit,
     hasReminder: Boolean,
@@ -226,6 +230,15 @@ internal fun ReaderActionMenuItems(
             stringResource(R.string.articleReader_topMenu_showComments)
         }
         MenuEntry(Icons.AutoMirrored.Outlined.Comment, label, onClick = it)
+    }
+    onReadAloud?.let {
+        MenuEntry(
+            Icons.AutoMirrored.Filled.VolumeUp,
+            stringResource(
+                if (isReadingAloud) R.string.articleReader_sideMenu_stopReadAloud else R.string.articleReader_sideMenu_startReadAloud,
+            ),
+            onClick = it,
+        )
     }
     MenuEntry(Icons.Filled.KeyboardDoubleArrowDown, stringResource(R.string.articleReader_handsFree_start), onClick = onHandsFree)
     MenuEntry(Icons.Filled.Tag, stringResource(R.string.articleReader_sideMenu_editTags), onClick = onTags)
