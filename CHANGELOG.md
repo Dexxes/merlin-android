@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   daemon). A small player sits at the reader's dock and, as a mini player, at the
   bottom of the list. Playback continues with the screen off; the notification
   offers play/pause and stop.
+- Sites Merlin cannot read are reported as soon as you save them (share sheet and
+  "+"), and no article is created. Needs the matching merlin-nextcloud or
+  standalone server.
 - "Search on Genios" button on articles that are behind a paywall, for newspapers
   and magazines that public libraries offer through GENIOS, as on iOS and the web. It sits
   centred below the title image and appears
