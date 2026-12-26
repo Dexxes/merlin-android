@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -246,15 +247,17 @@ private fun LightboxContent(state: LightboxState, onDismiss: () -> Unit, imageLo
             visible = imageCount > 1 && !controlsHidden,
             enter = fadeIn(),
             exit = fadeOut(),
-            // Oben mittig auf Höhe des Schließen-Knopfs.
+            // Mittig unter dem Schließen-Knopf (48 dp groß, 48 dp Abstand oben).
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 64.dp),
+                .align(Alignment.TopEnd)
+                .padding(top = 100.dp, end = 16.dp),
         ) {
             Text(
                 "${visibleIndex + 1} / $imageCount",
                 color = Color.White.copy(alpha = 0.7f),
                 style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 48.dp),
             )
         }
     }
