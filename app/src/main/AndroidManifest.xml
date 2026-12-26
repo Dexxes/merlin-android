@@ -110,16 +110,12 @@
             </intent-filter>
         </activity>
 
-        <!-- Exportiert, damit Medien-Bedienfelder mancher Hersteller die App über
-             `MediaBrowserService` finden; fremde Apps weist der Dienst selbst ab. -->
         <service
             android:name=".tts.TtsService"
-            android:exported="true"
-            android:foregroundServiceType="mediaPlayback"
-            tools:ignore="ExportedService">
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
-                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
 
