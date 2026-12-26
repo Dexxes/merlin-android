@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   reader already does.
 
 ### Added
+- Sites Merlin cannot read are reported as soon as you save them (share sheet and
+  "+"), and no article is created. Needs the matching merlin-nextcloud or
+  standalone server.
 - "Search on Genios" button on articles that are behind a paywall, for newspapers
   and magazines that public libraries offer through GENIOS, as on iOS and the web. It sits
   centred below the title image and appears

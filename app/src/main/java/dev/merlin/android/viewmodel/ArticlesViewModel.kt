@@ -15,13 +15,14 @@ import dev.merlin.android.data.OfflineMutationQueue
 import dev.merlin.android.data.PdfCacheService
 import dev.merlin.android.data.PreferencesStore
 import dev.merlin.android.data.SettingsSyncQueue
+import dev.merlin.android.data.assertSupported
+import dev.merlin.android.data.createCheckedArticle
 import dev.merlin.android.data.userMessage
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.ArticleFilter
 import dev.merlin.android.models.Tag
 import dev.merlin.android.models.TagTree
 import dev.merlin.android.network.ArticleCounts
-import dev.merlin.android.network.CreateArticleRequest
 import dev.merlin.android.network.CreateTagRequest
 import dev.merlin.android.network.CredentialsStore
 import dev.merlin.android.network.MerlinApi
@@ -787,9 +788,11 @@ class ArticlesViewModel @Inject constructor(
         /** Eltern-Tag für neu angelegte Tags (verschachtelte Tags, nur merlin-nextcloud). */
         newTagParentId: Int? = null,
     ) {
+        // Vor dem Anlegen neuer Tags: eine nicht unterstützte Seite ändert nichts.
+        api.assertSupported(url)
         val resolvedIds = resolveTagIds(pendingTagNames, newTagParentId)
         val allIds = withParentOf(tagIds + resolvedIds, newTagParentId.takeIf { resolvedIds.isNotEmpty() })
-        val article = api.createArticle(CreateArticleRequest(url = url, tagIds = allIds.toList()))
+        val article = api.createCheckedArticle(url, allIds.toList())
         _articles.value = listOf(article) + _articles.value
         _counts.value = _counts.value.let { it.copy(pages = it.pages.copy(total = it.pages.total + 1)) }
         articleCacheService.upsert(article)
