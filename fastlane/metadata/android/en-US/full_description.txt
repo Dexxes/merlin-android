@@ -1,0 +1,14 @@
+Merlin is a read-it-later app for your own server. Connect it to your Nextcloud running the Merlin app, or to a standalone Merlin server. Your articles live there and nowhere else.
+
+• Save articles from any app through the share sheet, with tags
+• Distraction-free reading: font, size, line height, light, dark and sepia
+• Highlights and comments in the text
+• Read offline: articles, images and highlights are stored on the device, and changes are sent once you're back online
+• Reading position syncs across your devices
+• Article reminders
+• Read PDFs and save files to your Nextcloud
+• Play videos inside articles
+
+No ads, no tracking, no account with the developer. Requires a Nextcloud with the Merlin app or a Merlin server.
+
+Merlin is not an official Nextcloud product.

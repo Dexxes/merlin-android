@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Preparation for F-Droid: reproducible release builds, a GitHub Actions workflow
+  that publishes the signed APK for `v*` tags, store metadata under `fastlane/`,
+  and the AGPL `LICENSE` file (see `FDROID.md`).
 - Reminders when saving: the share sheet has a "Remind me" row with quick
   choices (this evening, tomorrow, weekend, next week, own date and time). The
   reader's reminder sheet offers the same choices, and their times are set in
