@@ -12,7 +12,7 @@ data class TtsState(
     val isLoading: Boolean = false,
     val isPaused: Boolean = false,
     val elapsedMs: Long = 0,
-    /** Geschätzt aus der Lesezeit: der Stream nennt keine Länge. */
+    /** Erst geschätzt (Lesezeit, dann Antwort-Header), nach dem Laden die Länge der MP3. */
     val totalMs: Long? = null,
     /** Aktueller Ladeschritt. */
     @param:StringRes val stepRes: Int? = null,

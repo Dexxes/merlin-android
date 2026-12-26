@@ -41,8 +41,8 @@ class TtsController @Inject constructor(
             title = article.title,
             isLoading = true,
             stepRes = R.string.tts_step_preparingText,
-            // Wie iOS: 70 % der Lesezeit.
-            totalMs = article.readingTime.takeIf { it > 0 }?.let { it * 42_000L },
+            // Ersatz, bis der Server die Dauer nennt (siehe `TtsService`), wie iOS: 72 s je Lesezeit-Minute.
+            totalMs = article.readingTime.takeIf { it > 0 }?.let { it * 72_000L },
         )
         val uri = "${NetworkModule.PLACEHOLDER_BASE_URL}api/articles/${article.id}/tts?lang=$lang".toUri()
         val item = MediaItem.Builder()

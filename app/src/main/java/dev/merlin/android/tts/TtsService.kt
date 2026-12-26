@@ -11,6 +11,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp3.Mp3Extractor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -71,8 +74,16 @@ class TtsService : MediaSessionService() {
         override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) =
             setStep(R.string.tts_step_sendingText)
 
-        override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) =
+        override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
             setStep(R.string.tts_step_generatingAudio)
+            // Schätzung des Servers in Sekunden (merlin-nextcloud, `X-Merlin-Audio-Duration`).
+            val seconds = (source as? HttpDataSource)?.responseHeaders?.entries
+                ?.firstOrNull { it.key.equals(DURATION_HEADER, ignoreCase = true) }
+                ?.value?.firstOrNull()?.toLongOrNull()
+            if (seconds != null && seconds > 0) {
+                store.state.update { if (it.isActive) it.copy(totalMs = seconds * 1000) else it }
+            }
+        }
 
         override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) = Unit
 
@@ -98,9 +109,11 @@ class TtsService : MediaSessionService() {
             .setBufferDurationsMs(MAX_BUFFER_MS, MAX_BUFFER_MS, START_BUFFER_MS, REBUFFER_MS)
             .setTargetBufferBytes(MAX_BUFFER_BYTES)
             .build()
+        // Der Stream nennt keine Länge: mit Index-Seeking kennt der Player sie, sobald alles geladen ist.
+        val extractors = DefaultExtractorsFactory().setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(this)
+                DefaultMediaSourceFactory(this, extractors)
                     .setDataSourceFactory(dataSource)
                     .setLoadErrorHandlingPolicy(noRetry),
             )
@@ -128,6 +141,13 @@ class TtsService : MediaSessionService() {
     }
 
     private val playerListener = object : Player.Listener {
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            val duration = player.duration
+            if (duration != C.TIME_UNSET && duration > 0) {
+                store.state.update { if (it.isActive) it.copy(totalMs = duration) else it }
+            }
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             when (playbackState) {
                 Player.STATE_READY -> store.state.update { it.copy(isLoading = false) }
@@ -238,6 +258,7 @@ class TtsService : MediaSessionService() {
     companion object {
         val STOP_COMMAND = SessionCommand("dev.merlin.android.tts.STOP", Bundle.EMPTY)
         private const val REQUEST_OPEN_ARTICLE = -1000
+        private const val DURATION_HEADER = "X-Merlin-Audio-Duration"
         private const val TICK_MS = 250L
         private const val MAX_BUFFER_MS = 3 * 60 * 60 * 1000
         private const val MAX_BUFFER_BYTES = 64 * 1024 * 1024
