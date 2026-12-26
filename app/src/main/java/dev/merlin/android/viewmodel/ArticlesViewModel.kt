@@ -172,7 +172,8 @@ class ArticlesViewModel @Inject constructor(
     /** Blendet archivierte Artikel innerhalb der Einzel-Tag-Ansicht ein/aus (Äquivalent zu
      * iOS' `showArchivedInTagView`, siehe `ArticlesViewModel.swift`). Startzustand `true` wie
      * auf iOS und in merlin-nextcloud: ein Tag zeigt alle seine Artikel, archivierte sind in
-     * Zeile/Karte markiert und abgeblendet. Toggle über den Augen-Button in `ArticleListScreen.kt`. */
+     * Zeile/Karte markiert und abgeblendet. Umschalten über „Archivierte ausblenden“ im Zahnrad-Menü
+     * (`ListTopChrome`); die Wahl bleibt über Tag-Wechsel und Neustarts erhalten. */
     private val _showArchivedInTagView = MutableStateFlow(true)
     val showArchivedInTagView: StateFlow<Boolean> = _showArchivedInTagView.asStateFlow()
 
@@ -401,6 +402,7 @@ class ArticlesViewModel @Inject constructor(
             _excludedTagIds.value = preferencesStore.excludedTagIds.first()
             _selectedFilter.value = preferencesStore.defaultFilter.first()
             _isCardView.value = preferencesStore.isCardView.first()
+            _showArchivedInTagView.value = !preferencesStore.hideArchivedInTagView.first()
             load()
         }
         // Server-Settings einmal pro App-Start ziehen ("Server gewinnt"), analog zum
@@ -666,7 +668,6 @@ class ArticlesViewModel @Inject constructor(
         // Verlässt eine evtl. aktive Einzel-Tag-Ansicht (wie die Filterzeilen im iOS-Seitenmenü,
         // die `viewModel.selectedTagId = nil` vor dem Filterwechsel setzen).
         _selectedTagId.value = null
-        _showArchivedInTagView.value = true
         _selectedFilter.value = filter
         load()
     }
@@ -719,7 +720,7 @@ class ArticlesViewModel @Inject constructor(
         val newName = name.trim()
         if (newName.isEmpty() || newName == tag.name) return null
         if (_allTags.value.any { it.id != tag.id && it.name.equals(newName, ignoreCase = true) }) {
-            return context.getString(R.string.android_tags_error_nameExists)
+            return context.getString(R.string.navigationMenu_renameTag_nameExists)
         }
         val renamed = try {
             api.renameTag(tag.id, RenameTagRequest(newName))
@@ -775,13 +776,14 @@ class ArticlesViewModel @Inject constructor(
 
     fun selectTag(tagId: Int?) {
         _selectedTagId.value = tagId
-        _showArchivedInTagView.value = true // frischer Start pro Tag/Tag-Wechsel, wie iOS
         load()
     }
 
-    /** Toggle für den Augen-Button in der Einzel-Tag-Ansicht (siehe [showArchivedInTagView]). */
+    /** „Archivierte ausblenden“ in der Einzel-Tag-Ansicht (siehe [showArchivedInTagView]). */
     fun toggleShowArchivedInTagView() {
-        _showArchivedInTagView.value = !_showArchivedInTagView.value
+        val show = !_showArchivedInTagView.value
+        _showArchivedInTagView.value = show
+        viewModelScope.launch { preferencesStore.setHideArchivedInTagView(!show) }
         load()
     }
 

@@ -30,12 +30,10 @@
     <string name="android_articleList_closeSearch">"Suche schließen"</string>
     <string name="android_articleList_favoriteAdded">"Zu Favoriten hinzugefügt"</string>
     <string name="android_articleList_favoriteRemoved">"Favorit entfernt"</string>
-    <string name="android_articleList_hideArchived">"Archiv ausblenden"</string>
     <string name="android_articleList_noThumbnail">"Kein Vorschaubild"</string>
     <string name="android_articleList_offlineBanner">"Offline – zeige zwischengespeicherte Artikel"</string>
     <string name="android_articleList_paywall">"Paywall"</string>
     <string name="android_articleList_readingTimeMinutes">"%1$d Min."</string>
-    <string name="android_articleList_showArchived">"Archiv einblenden"</string>
     <string name="android_articleList_unsupportedSite">"Seite nicht unterstützt"</string>
     <string name="android_articleReader_archiveAndBack">"Archivieren und zurück"</string>
     <string name="android_articleReader_loadFailed">"Artikel konnte nicht geladen werden"</string>
@@ -106,11 +104,8 @@
     <string name="android_tags_add">"Tag hinzufügen"</string>
     <string name="android_tags_error_deleteOffline">"Keine Verbindung – Tag nicht gelöscht."</string>
     <string name="android_tags_error_moveOffline">"Keine Verbindung – Tag nicht verschoben."</string>
-    <string name="android_tags_error_nameExists">"Es gibt schon einen Tag mit diesem Namen."</string>
     <string name="android_tags_noneYet">"Noch keine Tags vorhanden."</string>
     <string name="android_tags_removeNamed">"„%1$s“ entfernen"</string>
-    <string name="android_tags_renameMenu">"Umbenennen…"</string>
-    <string name="android_tags_renameTitle">"Tag umbenennen"</string>
     <string name="api_error_decoding_atPath">"%1$s bei '%2$s' – %3$s"</string>
     <string name="api_error_decoding_dataCorrupted">"Daten unlesbar"</string>
     <string name="api_error_decoding_keyNotFound">"Schlüssel fehlt: %1$s"</string>
@@ -165,6 +160,7 @@
     <string name="articleList_filter_unread">"Ungelesen"</string>
     <string name="articleList_filter_unseen">"Ungesehen"</string>
     <string name="articleList_filter_videos">"Videos"</string>
+    <string name="articleList_hideArchived">"Archivierte ausblenden"</string>
     <string name="articleList_loadMore_retryButton">"Ältere Artikel laden"</string>
     <string name="articleList_miniPlayer_fallbackTitle">"Vorlesen"</string>
     <string name="articleList_scrollToTop">"Nach oben"</string>
@@ -419,6 +415,9 @@
     <string name="navigationMenu_listView">"Listenansicht"</string>
     <string name="navigationMenu_mediaTypePicker">"Medienart"</string>
     <string name="navigationMenu_moveTag">"Verschieben nach…"</string>
+    <string name="navigationMenu_renameTag_nameExists">"Es gibt schon einen Tag mit diesem Namen."</string>
+    <string name="navigationMenu_renameTag_title">"Tag umbenennen"</string>
+    <string name="navigationMenu_renameTagAction">"Umbenennen…"</string>
     <string name="navigationMenu_tab_audio">"Audio"</string>
     <string name="navigationMenu_tab_files">"Dateien"</string>
     <string name="navigationMenu_tab_text">"Text"</string>

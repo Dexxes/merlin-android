@@ -60,6 +60,7 @@ class PreferencesStore @Inject constructor(
         val PREFETCH_WIFI_ONLY = booleanPreferencesKey("prefetch_images_wifi_only")
         val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
         val IS_CARD_VIEW = booleanPreferencesKey("is_card_view")
+        val HIDE_ARCHIVED_IN_TAG_VIEW = booleanPreferencesKey("hide_archived_in_tag_view")
         val REMINDER_EVENING = stringPreferencesKey("reminder_evening_time")
         val REMINDER_MORNING = stringPreferencesKey("reminder_morning_time")
         val REMINDER_WEEKEND = stringPreferencesKey("reminder_weekend_time")
@@ -221,6 +222,10 @@ class PreferencesStore @Inject constructor(
      */
     val isCardView: Flow<Boolean> = dataStore.data.map { it[Keys.IS_CARD_VIEW] ?: true }
     suspend fun setIsCardView(value: Boolean) = dataStore.edit { it[Keys.IS_CARD_VIEW] = value }
+
+    /** „Archivierte ausblenden“ in der Tag-Ansicht (Zahnrad-Menü), gilt für alle Tags. */
+    val hideArchivedInTagView: Flow<Boolean> = dataStore.data.map { it[Keys.HIDE_ARCHIVED_IN_TAG_VIEW] ?: false }
+    suspend fun setHideArchivedInTagView(value: Boolean) = dataStore.edit { it[Keys.HIDE_ARCHIVED_IN_TAG_VIEW] = value }
 
     /**
      * Äquivalent zu iOS' `merlin_tour_done`: App-Tour gesehen oder übersprungen. Lokal, nicht
