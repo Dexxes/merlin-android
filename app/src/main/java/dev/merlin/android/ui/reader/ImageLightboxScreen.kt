@@ -8,8 +8,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -81,7 +85,7 @@ private const val PAGE_MULTIPLIER = 500
 /**
  * Volle Parität zum iOS-Original: endloses horizontales Karussell
  * ([HorizontalPager] mit Index-Multiplikator statt iOS' `TabView`+Tag-Trick),
- * Pinch-Zoom/Pan/Doppeltap-Zoom pro Bild (`detectTransformGestures`/
+ * Pinch-Zoom/Pan/Doppeltap-Zoom pro Bild (eigene Gesten-Schleife und
  * `detectTapGestures` statt `MagnificationGesture`/`DragGesture`),
  * vertikaler Drag-to-dismiss mit Backdrop-Fade. Als [Dialog] statt eigener
  * Navigation-Route komponiert – entspricht iOS' modalem Full-Screen-Cover,
@@ -350,12 +354,31 @@ private fun ZoomableImage(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { boxSize = it }
+            // Eigene Schleife statt `detectTransformGestures`: das verbraucht auch das Wischen mit
+            // einem Finger und nahm es damit dem Pager weg. Hier wird nur bei zwei Fingern oder
+            // gezoomtem Bild verbraucht.
             .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    val newScale = (scale * zoom).coerceIn(1f, maxScale)
-                    scale = newScale
-                    offset = if (newScale > 1.05f) clamped(offset + pan, newScale) else Offset.Zero
-                    onScaleChange(newScale)
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var moved = Offset.Zero
+                    var transforming = false
+                    do {
+                        val event = awaitPointerEvent()
+                        val pinching = event.changes.count { it.pressed } > 1
+                        if (pinching || scale > 1.05f) {
+                            val pan = event.calculatePan()
+                            moved += pan
+                            // Erst ab etwas Bewegung, damit (Doppel-)Tippen gezoomt weiter geht.
+                            if (pinching || moved.getDistance() > viewConfiguration.touchSlop) transforming = true
+                            if (transforming) {
+                                val newScale = (scale * event.calculateZoom()).coerceIn(1f, maxScale)
+                                scale = newScale
+                                offset = if (newScale > 1.05f) clamped(offset + pan, newScale) else Offset.Zero
+                                onScaleChange(newScale)
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
                 }
             }
             .pointerInput(Unit) {

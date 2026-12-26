@@ -536,6 +536,9 @@ object ReaderHtmlBuilder {
             img + p, figure + p { margin-top: 1em; }
             /* Links in Textfarbe, Unterstreichung in der gedämpften Farbe (wie iOS). */
             a { color: $fg; text-decoration: underline; text-decoration-color: $mutedFg; }
+            /* Lange URLs umbrechen, statt aus dem Bild zu laufen. */
+            #merlin-content { overflow-wrap: break-word; }
+            a { overflow-wrap: anywhere; }
             p { margin: 0 0 1em 0; }
             h1, h2, h3 { line-height: 1.3; margin-top: 1.6em; margin-bottom: 0.4em; }
             h1 { font-size: 1.5em; }

@@ -11,10 +11,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.merlin.android.R
 import dev.merlin.android.data.PreferencesStore
 import dev.merlin.android.data.ReminderService
+import dev.merlin.android.data.UnsupportedSiteException
+import dev.merlin.android.data.assertSupported
+import dev.merlin.android.data.createCheckedArticle
 import dev.merlin.android.data.userMessage
 import dev.merlin.android.models.Tag
 import dev.merlin.android.models.TagTree
-import dev.merlin.android.network.CreateArticleRequest
 import dev.merlin.android.network.CreateTagRequest
 import dev.merlin.android.network.CredentialsStore
 import dev.merlin.android.network.MerlinApi
@@ -341,6 +343,15 @@ class ShareViewModel @Inject constructor(
             _mode.value = Mode.SAVING
         }
         viewModelScope.launch {
+            // Eine nicht unterstützte Seite melden, bevor irgendetwas angelegt wird.
+            if (!hasFiles) {
+                try {
+                    api.assertSupported(url)
+                } catch (e: UnsupportedSiteException) {
+                    showError(e.userMessage(context).orEmpty())
+                    return@launch
+                }
+            }
             val allIds = (existing + resolveTagIds(newNames)).toList()
             if (hasFiles) saveFiles(filesForUpload(), allIds) else saveArticle(url, allIds, remindAtMillis)
         }
@@ -348,7 +359,7 @@ class ShareViewModel @Inject constructor(
 
     private suspend fun saveArticle(url: String, tagIds: List<Int>, remindAtMillis: Long?) {
         try {
-            val article = api.createArticle(CreateArticleRequest(url = url, tagIds = tagIds))
+            val article = api.createCheckedArticle(url, tagIds)
             if (remindAtMillis != null) {
                 // Scheitert nur die Erinnerung, bleibt der Artikel gespeichert.
                 try {
@@ -370,6 +381,8 @@ class ShareViewModel @Inject constructor(
                     showError(context.getString(R.string.share_result_errorServerCode, e.code()) + (detail?.let { "\n$it" } ?: ""))
                 }
             }
+        } catch (e: UnsupportedSiteException) {
+            showError(e.userMessage(context).orEmpty())
         } catch (e: Exception) {
             showError(context.getString(R.string.share_result_errorNetwork, e.message ?: context.getString(R.string.android_share_unknownErrorShort)))
         }
