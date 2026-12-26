@@ -685,7 +685,7 @@ fun ArticleReaderScreen(
                                                 tappedHighlightId = id
                                                 selectionRect = rect ?: ReaderJsBridge.SelectionRect(0f, 0f, 0f, 0f)
                                             },
-                                            onImageTap = { index, imageUrls -> lightboxState = LightboxState(initialIndex = index, imageURLs = imageUrls) },
+                                            onImageTap = { index, imageUrls, captions -> lightboxState = LightboxState(initialIndex = index, imageURLs = imageUrls, captions = captions) },
                                             onSelectionChanged = { rect ->
                                                 if (rect != null) {
                                                     tappedHighlightId = null
