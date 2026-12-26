@@ -847,7 +847,7 @@ class ArticlesViewModel @Inject constructor(
         tagIds: Set<Int>,
         pendingTagNames: List<String> = emptyList(),
         newTagParentId: Int? = null,
-    ): Article {
+    ) {
         val resolvedIds = resolveTagIds(pendingTagNames, newTagParentId)
         // Erst Tags neu laden, damit doSetTags die neu angelegten Tag-Objekte kennt.
         if (resolvedIds.isNotEmpty()) refreshTags()

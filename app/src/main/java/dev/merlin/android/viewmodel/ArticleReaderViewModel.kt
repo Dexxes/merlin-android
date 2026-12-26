@@ -1,5 +1,6 @@
 package dev.merlin.android.viewmodel
 
+import dev.merlin.android.data.MediaPositionStore
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -24,6 +25,7 @@ import dev.merlin.android.data.ReportService
 import dev.merlin.android.data.SettingsSyncQueue
 import dev.merlin.android.data.userMessage
 import dev.merlin.android.di.ApplicationScope
+import dev.merlin.android.models.InlineMediaPosition
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.Highlight
 import dev.merlin.android.models.HighlightCreate
@@ -36,6 +38,7 @@ import dev.merlin.android.models.ReaderTheme
 import dev.merlin.android.models.Reminder
 import dev.merlin.android.models.Tag
 import dev.merlin.android.models.TagTree
+import dev.merlin.android.network.UpdateMediaPositionRequest
 import dev.merlin.android.network.AllowCommentsRequest
 import dev.merlin.android.network.ArticleShareResponse
 import dev.merlin.android.network.CommentStreamClient
@@ -49,6 +52,7 @@ import dev.merlin.android.network.UpdateProgressRequest
 import dev.merlin.android.network.requireSuccess
 import kotlinx.serialization.json.Json
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +99,7 @@ class ArticleReaderViewModel @Inject constructor(
     private val credentialsStore: CredentialsStore,
     commentStreamClient: CommentStreamClient,
     json: Json,
+    val mediaPositions: MediaPositionStore,
 ) : ViewModel() {
 
     /** Unter-Tags anlegen (verschachtelte Tags) gibt es nur mit merlin-nextcloud. */
@@ -387,12 +392,17 @@ class ArticleReaderViewModel @Inject constructor(
             _error.value = null
             try {
                 val fetched = api.getArticle(articleId)
+                // Vor dem Anzeigen, damit die Player den Stand anderer Geräte schon kennen.
+                mediaPositions.merge(fetched)
+                mergeInlinePositions(fetched)
                 _article.value = fetched
                 articleCacheService.upsert(fetched)
                 reconcileInitialScroll(fetched)
             } catch (e: Exception) {
                 val cached = articleCacheService.article(articleId)
                 if (cached != null) {
+                    mediaPositions.merge(cached)
+                    mergeInlinePositions(cached)
                     _article.value = cached
                     reconcileInitialScroll(cached)
                 } else {
@@ -438,6 +448,9 @@ class ArticleReaderViewModel @Inject constructor(
 
     private fun loadReminder() {
         viewModelScope.launch {
+            _currentReminder.value = reminderService.reminder(articleId)
+            // Stand anderer Geräte nachholen.
+            reminderService.sync()
             _currentReminder.value = reminderService.reminder(articleId)
         }
     }
@@ -623,6 +636,60 @@ class ArticleReaderViewModel @Inject constructor(
             // andere Geräte sehen ihn erst nach einem späteren erfolgreichen Push
             // (kein Offline-Retry in v1 – analog fehlendem SettingsSyncQueue).
             runCatching { api.updateProgress(articleId, UpdateProgressRequest(clamped, now)) }
+        }
+    }
+
+    // MARK: – Wiedergabeposition von Videos
+
+    private val saveProgressState = preferencesStore.saveProgress.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    /** Stand merken (Sekunden); respektiert wie die Leseposition die Einstellung `saveProgress`. */
+    fun saveMediaPosition(seconds: Double, duration: Double, flush: Boolean) {
+        if (saveProgressState.value) mediaPositions.save(articleId, seconds, duration, flush)
+    }
+
+    fun mediaPosition(): Double = mediaPositions.position(articleId)
+
+    fun flushMediaPosition() = mediaPositions.flush(articleId)
+    // MARK: – Player mitten im Text: Wiedergabeposition
+    //
+    // Die WebView fragt synchron (auf einem Binder-Thread) nach dem Stand, deshalb liegt er
+    // zusätzlich zum DataStore im Speicher. Gleiche Regeln wie im Web: der neuere Zeitstempel
+    // gewinnt, ganz am Anfang und kurz vor dem Ende zählt als „von vorn“.
+
+    private val inlinePositions = ConcurrentHashMap<String, InlineMediaPosition>()
+    private val inlinePushedAt = ConcurrentHashMap<String, Long>()
+
+    /** true, sobald der Server Stände je Player liefert. */
+    @Volatile
+    private var inlinePositionSync = false
+
+    private suspend fun mergeInlinePositions(loaded: Article) {
+        val stored = preferencesStore.savedInlineMediaPositions(articleId)
+        val server = loaded.inlineMediaPositions
+        if (server != null) inlinePositionSync = true
+        for ((media, state) in stored.entries + server?.entries.orEmpty()) {
+            // ConcurrentHashMap.merge gibt es erst ab API 24.
+            if (state.updatedAt >= (inlinePositions[media]?.updatedAt ?: 0L)) inlinePositions[media] = state
+        }
+    }
+
+    fun inlineMediaPosition(media: String): Double = inlinePositions[media]?.position ?: 0.0
+
+    /** Zum Server höchstens alle 15 s bzw. bei [flush]. */
+    fun saveInlineMediaPosition(media: String, seconds: Double, duration: Double, flush: Boolean) {
+        if (!seconds.isFinite()) return
+        appScope.launch {
+            if (!preferencesStore.saveProgress.first()) return@launch
+            val nearEnd = duration > 0 && seconds > duration - 5
+            val position = if (seconds <= 1 || nearEnd) 0.0 else seconds
+            val now = System.currentTimeMillis()
+            inlinePositions[media] = InlineMediaPosition(position, now)
+            preferencesStore.saveInlineMediaPositions(articleId, inlinePositions.toMap())
+            if (inlinePositionSync && (flush || now - (inlinePushedAt[media] ?: 0L) >= 15_000L)) {
+                inlinePushedAt[media] = now
+                runCatching { api.updateMediaPosition(articleId, UpdateMediaPositionRequest(position, now, media)) }
+            }
         }
     }
 
