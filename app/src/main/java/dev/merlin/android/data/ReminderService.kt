@@ -2,6 +2,7 @@ package dev.merlin.android.data
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -41,10 +42,14 @@ class ReminderService @Inject constructor(
     private val preferencesStore: PreferencesStore,
 ) {
     private val mutex = Mutex()
+    private val notificationManager get() = NotificationManagerCompat.from(context)
     private val alarmManager get() = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-    /** Alle wartenden Reminder, sortiert nach Auslösezeitpunkt (am nächsten zuerst). */
-    suspend fun all(): List<Reminder> = mutex.withLock { pending().sortedBy { it.triggerAt } }
+    /**
+     * Wartende und seit höchstens einer Stunde fällige Reminder, nach Auslösezeitpunkt sortiert
+     * (am nächsten zuerst).
+     */
+    suspend fun all(): List<Reminder> = mutex.withLock { active().sortedBy { it.triggerAt } }
 
     /** Der wartende Reminder für einen bestimmten Artikel, oder null. */
     suspend fun reminder(articleId: Int): Reminder? = mutex.withLock { pending().firstOrNull { it.articleId == articleId } }
@@ -61,12 +66,29 @@ class ReminderService @Inject constructor(
         sync()
     }
 
-    /** Storniert den wartenden Reminder für einen Artikel (No-op, falls keiner existiert). */
+    /** Storniert den Reminder eines Artikels (No-op, falls keiner existiert). */
     suspend fun cancel(articleId: Int) {
         mutex.withLock {
-            val existing = pending().firstOrNull { it.articleId == articleId } ?: return
+            val existing = active().firstOrNull { it.articleId == articleId } ?: return
             cancelAlarm(existing)
+            withdrawNotifications { id, _ -> id != articleId }
             reminderDao.upsert(existing.copy(status = Reminder.Status.CANCELLED).toEntity(dirty = true))
+        }
+        sync()
+    }
+
+    /**
+     * „Ignorieren“ oder Öffnen aus der Mitteilung: erledigt die Erinnerung mit genau diesem Termin
+     * (Unix-Sekunden) auf allen Geräten. Eine inzwischen neu gesetzte bleibt.
+     */
+    suspend fun dismiss(articleId: Int, remindAt: Long) {
+        mutex.withLock {
+            notificationManager.cancel(NOTIFICATION_TAG, articleId)
+            val entity = reminderDao.getAll().firstOrNull {
+                it.articleId == articleId && it.triggerAt / 1000 == remindAt && it.status != Reminder.Status.CANCELLED
+            } ?: return
+            cancelAlarm(entity.toModel())
+            reminderDao.upsert(entity.copy(status = Reminder.Status.CANCELLED, dirty = true))
         }
         sync()
     }
@@ -74,6 +96,7 @@ class ReminderService @Inject constructor(
     /** Beim Abmelden: die Erinnerungen gehören zu Artikeln des bisherigen Kontos. */
     suspend fun removeAll() = mutex.withLock {
         pending().forEach(::cancelAlarm)
+        withdrawNotifications { _, _ -> false }
         reminderDao.deleteAll()
         preferencesStore.setRemindersSynced(false)
     }
@@ -105,7 +128,8 @@ class ReminderService @Inject constructor(
         preferencesStore.setRemindersSynced(true)
         try {
             pushChanges()
-            apply(api.getReminders().reminders)
+            val now = System.currentTimeMillis()
+            apply(api.getReminders().reminders.filter { it.remindAt * 1000 > now - Reminder.LIFETIME_MILLIS })
             preferencesStore.loadReminderTimes(api.getSettings())
         } catch (e: IOException) {
             // Nächster Lauf.
@@ -118,7 +142,10 @@ class ReminderService @Inject constructor(
         val now = System.currentTimeMillis()
         for (entity in reminderDao.getAll().filter { it.dirty }) {
             val response = when {
-                entity.status == Reminder.Status.CANCELLED -> api.deleteReminder(entity.articleId)
+                // Bei fälligen nur genau diesen Termin löschen („Ignorieren“).
+                entity.status == Reminder.Status.CANCELLED -> api.deleteReminder(
+                    entity.articleId, (entity.triggerAt / 1000).takeIf { entity.triggerAt <= now },
+                )
                 // Inzwischen vorbei: der Server nimmt keine Vergangenheit an.
                 entity.triggerAt <= now -> null
                 else -> api.setReminder(entity.articleId, ReminderRequest(entity.triggerAt / 1000))
@@ -151,17 +178,31 @@ class ReminderService @Inject constructor(
             if (triggerAt > now) replace(item.articleId, title, triggerAt, dirty = false)
         }
 
-        val remoteArticles = remote.map { it.articleId }.toSet()
-        for ((articleId, entity) in local) {
-            if (articleId in remoteArticles || articleId in dirtyArticles) continue
+        val remoteTimes = remote.associate { it.articleId to it.remindAt }
+        for (entity in entities) {
+            if (entity.status == Reminder.Status.CANCELLED) continue
+            if (entity.articleId in remoteTimes || entity.articleId in dirtyArticles) continue
             cancelAlarm(entity.toModel())
             reminderDao.upsert(entity.copy(status = Reminder.Status.CANCELLED, dirty = false))
+        }
+        // Auf anderen Geräten ignoriert, geändert oder abgelaufen: angezeigte Mitteilungen zurückziehen.
+        val unsent = entities.filter { it.dirty && it.status != Reminder.Status.CANCELLED }
+            .map { it.articleId to it.triggerAt / 1000 }.toSet()
+        withdrawNotifications { id, remindAt -> remoteTimes[id] == remindAt || (id to remindAt) in unsent }
+    }
+
+    private fun withdrawNotifications(keep: (articleId: Int, remindAt: Long) -> Boolean) {
+        val shown = context.getSystemService(NotificationManager::class.java).activeNotifications
+        for (status in shown) {
+            if (status.tag != NOTIFICATION_TAG) continue
+            val remindAt = status.notification.extras.getLong(ReminderBroadcastReceiver.EXTRA_REMIND_AT)
+            if (!keep(status.id, remindAt)) notificationManager.cancel(NOTIFICATION_TAG, status.id)
         }
     }
 
     private suspend fun replace(articleId: Int, title: String, triggerAtMillis: Long, dirty: Boolean) {
         for (old in reminderDao.getAll().filter { it.articleId == articleId }) {
-            if (old.status == Reminder.Status.PENDING) {
+            if (old.status != Reminder.Status.CANCELLED) {
                 cancelAlarm(old.toModel())
                 reminderDao.upsert(old.copy(status = Reminder.Status.CANCELLED, dirty = false))
             } else if (old.dirty) {
@@ -174,7 +215,10 @@ class ReminderService @Inject constructor(
     }
 
     private suspend fun pending(): List<Reminder> =
-        reminderDao.getAll().map { it.toModel() }.filter { it.status == Reminder.Status.PENDING }
+        reminderDao.getAll().map { it.toModel() }.filter { it.status == Reminder.Status.PENDING && !it.isExpired() }
+
+    private suspend fun active(): List<Reminder> =
+        reminderDao.getAll().map { it.toModel() }.filter { it.status != Reminder.Status.CANCELLED && !it.isExpired() }
 
     fun hasNotificationPermission(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -210,6 +254,7 @@ class ReminderService @Inject constructor(
             putExtra(ReminderBroadcastReceiver.EXTRA_REMINDER_ID, reminder.id)
             putExtra(ReminderBroadcastReceiver.EXTRA_ARTICLE_ID, reminder.articleId)
             putExtra(ReminderBroadcastReceiver.EXTRA_ARTICLE_TITLE, reminder.articleTitle)
+            putExtra(ReminderBroadcastReceiver.EXTRA_REMIND_AT, reminder.triggerAt / 1000)
         }
         return PendingIntent.getBroadcast(
             context,
@@ -217,5 +262,10 @@ class ReminderService @Inject constructor(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+    }
+
+    companion object {
+        /** Kennzeichnet die Erinnerungs-Mitteilungen; ihre ID ist die Artikel-ID. */
+        const val NOTIFICATION_TAG = "merlin_reminder"
     }
 }

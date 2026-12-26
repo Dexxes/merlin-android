@@ -505,7 +505,12 @@
     <string name="readInMerlin_errorSave">"Der Artikel konnte nicht gespeichert werden: %1$s"</string>
     <string name="readInMerlin_menuTitle">"Jetzt in Merlin lesen"</string>
     <string name="readInMerlin_tapToClose">"Tippe, um zu schließen."</string>
+    <string name="reminders_action_dismiss">"Ignorieren"</string>
+    <string name="reminders_action_open">"Öffnen"</string>
+    <string name="reminders_error_notSynced">"Nur auf diesem Gerät gespeichert, beim Server nicht angekommen:"</string>
     <string name="reminders_error_permissionDenied">"Bitte erlaube Benachrichtigungen in den Einstellungen, um Erinnerungen zu setzen."</string>
+    <string name="reminders_error_syncFailed">"Abgleich mit dem Server fehlgeschlagen:"</string>
+    <string name="reminders_error_unsupported">"Der Server kennt keine Erinnerungen (404)."</string>
     <string name="reminders_list_emptyMessage">"Tippe im Artikelmenü auf \"Erinnern\", um eine Erinnerung zu setzen."</string>
     <string name="reminders_list_emptyTitle">"Keine Erinnerungen"</string>
     <string name="reminders_list_title">"Erinnerungen"</string>

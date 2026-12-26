@@ -311,11 +311,15 @@ class MainActivity : ComponentActivity() {
     /** Liest den Reminder-Deep-Link-Extra (siehe [ReminderBroadcastReceiver]) und reicht ihn an [AppNavigator] weiter. */
     private fun handleIntent(intent: Intent) {
         val articleId = intent.getIntExtra(EXTRA_OPEN_ARTICLE_ID, -1)
-        if (articleId != -1) appNavigator.open(articleId)
+        if (articleId == -1) return
+        appNavigator.open(articleId)
+        val remindAt = intent.getLongExtra(EXTRA_DISMISS_REMIND_AT, 0)
+        if (remindAt != 0L) lifecycleScope.launch { reminderService.dismiss(articleId, remindAt) }
     }
 
     companion object {
         const val EXTRA_OPEN_ARTICLE_ID = "open_article_id"
+        const val EXTRA_DISMISS_REMIND_AT = "dismiss_remind_at"
 
         /** Wie iOS: Splash mindestens 200 ms, Abfrage alle 80 ms, Offline-Frage nach 3 s. */
         private const val SPLASH_MIN_MILLIS = 200L

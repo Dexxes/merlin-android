@@ -199,7 +199,11 @@ interface MerlinApi {
     suspend fun setReminder(@Path("id") articleId: Int, @Body body: ReminderRequest): Response<Unit>
 
     @DELETE("api/articles/{id}/reminder")
-    suspend fun deleteReminder(@Path("id") articleId: Int): Response<Unit>
+    suspend fun deleteReminder(
+        @Path("id") articleId: Int,
+        /** Nur löschen, wenn die Erinnerung noch diesen Termin hat (Unix-Sekunden). */
+        @Query("remindAt") remindAt: Long? = null,
+    ): Response<Unit>
 
     @GET("api/settings")
     suspend fun getSettings(): Settings

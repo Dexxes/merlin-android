@@ -505,7 +505,12 @@
     <string name="readInMerlin_errorSave">"The article could not be saved: %1$s"</string>
     <string name="readInMerlin_menuTitle">"Read in Merlin"</string>
     <string name="readInMerlin_tapToClose">"Tap to close."</string>
+    <string name="reminders_action_dismiss">"Dismiss"</string>
+    <string name="reminders_action_open">"Open"</string>
+    <string name="reminders_error_notSynced">"Saved on this device only, the server did not get it:"</string>
     <string name="reminders_error_permissionDenied">"Please allow notifications in Settings to set reminders."</string>
+    <string name="reminders_error_syncFailed">"Sync with the server failed:"</string>
+    <string name="reminders_error_unsupported">"The server does not know reminders (404)."</string>
     <string name="reminders_list_emptyMessage">"Tap \"Set Reminder\" in the article menu to create one."</string>
     <string name="reminders_list_emptyTitle">"No Reminders"</string>
     <string name="reminders_list_title">"Reminders"</string>

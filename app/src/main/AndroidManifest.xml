@@ -70,6 +70,11 @@
             android:name=".data.ReminderBroadcastReceiver"
             android:exported="false" />
 
+        <!-- Knopf „Ignorieren“ an der Erinnerungs-Mitteilung. -->
+        <receiver
+            android:name=".data.ReminderDismissReceiver"
+            android:exported="false" />
+
         <!-- Plant die Erinnerungen nach Neustart, App-Update oder geänderter Alarm-Berechtigung neu. -->
         <receiver
             android:name=".data.ReminderBootReceiver"
