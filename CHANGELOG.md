@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   and YouTube when the video is the article. Every video, and audio with a cover,
   now starts as cover plus play button, as on iOS; the player appears on tap
   and "Resume at …" is shown below the button. "Save reading position" also controls this.
+- Audio players in the middle of an article (e.g. ARD Sounds episodes on ard.de)
+  show the episode cover, and every player remembers its own playback position,
+  synced across devices. Needs merlin-nextcloud 1.1.2.
 - Reminders when saving: the share sheet has a "Remind me" row with quick
   choices (this evening, tomorrow, weekend, next week, own date and time). The
   reader's reminder sheet offers the same choices, and their times are set in

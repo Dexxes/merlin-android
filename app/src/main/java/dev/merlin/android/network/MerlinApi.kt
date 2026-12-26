@@ -90,11 +90,12 @@ interface MerlinApi {
     @PUT("api/articles/{id}/file-name")
     suspend fun renameFile(@Path("id") id: Int, @Body body: RenameFileRequest): Article
 
-    @PUT("api/articles/{id}/progress")
-    suspend fun updateProgress(@Path("id") id: Int, @Body body: UpdateProgressRequest): ProgressResponse
-
+    /** Mit `media` nur an Server, die `inlineMediaPositions` liefern; ältere überschrieben sonst den Aufmacher-Stand. */
     @PUT("api/articles/{id}/media-position")
     suspend fun updateMediaPosition(@Path("id") id: Int, @Body body: UpdateMediaPositionRequest): MediaPositionResponse
+
+    @PUT("api/articles/{id}/progress")
+    suspend fun updateProgress(@Path("id") id: Int, @Body body: UpdateProgressRequest): ProgressResponse
 
     // ── Merlin Dateien (nur merlin-nextcloud ≥ 1.0.18) ─────────────────────
     // Der Upload selbst läuft per WebDAV, siehe dev.merlin.android.share.FileUploader.
@@ -375,7 +376,8 @@ data class ToggleArchiveResponse(val isArchived: Boolean, val archivedAt: String
 data class UpdateProgressRequest(val progress: Float, val updatedAt: Long)
 
 @Serializable
-data class UpdateMediaPositionRequest(val position: Double, val updatedAt: Long)
+/** [media] ist die URL eines Players mitten im Text; ohne gilt der Stand dem Hauptmedium des Artikels. */
+data class UpdateMediaPositionRequest(val position: Double, val updatedAt: Long, val media: String? = null)
 
 @Serializable
 data class MediaPositionResponse(val mediaPosition: Double = 0.0, val mediaUpdatedAt: Long = 0L)

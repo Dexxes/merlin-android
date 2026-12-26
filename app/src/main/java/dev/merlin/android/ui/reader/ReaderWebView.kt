@@ -101,6 +101,9 @@ fun ReaderWebView(
     savedMediaPosition: () -> Double = { 0.0 },
     onMediaProgress: (Double, Double, Boolean) -> Unit = { _, _, _ -> },
     onFlushMediaPosition: () -> Unit = {},
+    // Wiedergabestände der Player mitten im Text.
+    mediaPosition: (String) -> Double = { 0.0 },
+    onMediaPosition: (String, Double, Double, Boolean) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val webViewRef = remember { arrayOfNulls<ScrollRangeWebView>(1) }
@@ -203,6 +206,8 @@ fun ReaderWebView(
                         onPosterBottom = { onPosterBottomState.value(it) },
                         savedMediaPosition = savedMediaPosition,
                         onMediaProgress = onMediaProgress,
+                        mediaPosition = mediaPosition,
+                        onMediaPosition = onMediaPosition,
                         onOpenExternalLink = { url ->
                             // Kein Browser installiert / Intent nicht auflösbar: still ignorieren.
                             runCatching {

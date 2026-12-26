@@ -293,20 +293,23 @@ object ReaderMediaRewriter {
     const val INLINE_MEDIA_JS = """
 (function(){
   var PLAYABLE='merlin-inline-media--playable';
-  // Aufmacher-Video: beim ersten Start an die gemerkte Stelle springen, danach den Stand melden.
-  function trackPosition(media){
+  function trackPosition(media,key){
+    var bridge=MerlinHighlightBridge;
+    function saved(){return key?bridge.mediaPosition(key):bridge.mediaPosition();}
     var asked=false,resumed=false,last=0;
     function report(flush){
       if(!resumed||media.readyState<1)return;
       if(!flush&&Math.abs(media.currentTime-last)<5)return;
       last=media.currentTime;
-      MerlinHighlightBridge.onMediaPosition(media.currentTime,isFinite(media.duration)?media.duration:0,flush);
+      var duration=isFinite(media.duration)?media.duration:0;
+      if(key)bridge.onMediaPosition(key,media.currentTime,duration,flush);
+      else bridge.onMediaPosition(media.currentTime,duration,flush);
     }
     media.addEventListener('play',function(){
       if(asked)return;
       asked=true;
-      var saved=MerlinHighlightBridge.mediaPosition();
-      function seek(){if(saved>1)media.currentTime=saved;last=saved;resumed=true;}
+      var seconds=saved();
+      function seek(){if(seconds>1)media.currentTime=seconds;last=seconds;resumed=true;}
       if(media.readyState>=1)seek();else media.addEventListener('loadedmetadata',seek,{once:true});
     });
     media.addEventListener('timeupdate',function(){report(false);});
@@ -328,7 +331,8 @@ object ReaderMediaRewriter {
     var poster=figure.querySelector('img');
     media.src=src;
     var hero=source.hasAttribute('data-media-hero');
-    if(hero)trackPosition(media);
+    // Der Aufmacher merkt sich den Stand am Artikel, jeder Player mitten im Text je Medien-URL.
+    trackPosition(media,hero?null:src);
 
     var player=document.createElement('merlin-inline-player');
     player.className='merlin-inline-player--'+kind;
@@ -366,7 +370,7 @@ object ReaderMediaRewriter {
       probe.src=image;
       media.addEventListener('loadedmetadata',function(){ratio(media.videoWidth,media.videoHeight);});
     }
-    var saved=hero?MerlinHighlightBridge.mediaPosition():0;
+    var saved=hero?MerlinHighlightBridge.mediaPosition():MerlinHighlightBridge.mediaPosition(src);
     var template=(window.MERLIN_I18N||{}).resumeAt;
     if(saved>1&&template){
       var total=Math.floor(saved),h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=total%60;
