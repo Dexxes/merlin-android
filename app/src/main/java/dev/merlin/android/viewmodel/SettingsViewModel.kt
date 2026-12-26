@@ -9,6 +9,7 @@ import dev.merlin.android.R
 import dev.merlin.android.auth.LoginFlowService
 import dev.merlin.android.auth.loginErrorMessage
 import dev.merlin.android.data.ArticleCacheService
+import dev.merlin.android.data.GeniosLibraryStore
 import dev.merlin.android.data.HighlightCacheService
 import dev.merlin.android.data.ImageCacheService
 import dev.merlin.android.data.MediaPositionStore
@@ -54,6 +55,7 @@ class SettingsViewModel @Inject constructor(
     val preferencesStore: PreferencesStore,
     private val credentialsStore: CredentialsStore,
     private val api: MerlinApi,
+    private val geniosLibraryStore: GeniosLibraryStore,
     private val loginFlowService: LoginFlowService,
     private val articleCacheService: ArticleCacheService,
     private val imageCacheService: ImageCacheService,
@@ -171,6 +173,7 @@ class SettingsViewModel @Inject constructor(
         cancelLogin()
         clearLoginWebSession()
         credentialsStore.clearCredentials()
+        geniosLibraryStore.clear()
         viewModelScope.launch {
             preferencesStore.clearCachedListMeta()
             reminderService.removeAll()
@@ -269,6 +272,7 @@ class SettingsViewModel @Inject constructor(
             highlightCacheService.clear()
             reminderService.removeAll()
             credentialsStore.clearCredentials()
+            geniosLibraryStore.clear()
             refreshAccountInfo()
             _cacheCleared.value = true
         }

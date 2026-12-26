@@ -1,5 +1,8 @@
 package dev.merlin.android.ui.reader
 
+import dev.merlin.android.viewmodel.GeniosViewModel
+import dev.merlin.android.models.GeniosSearch
+import dev.merlin.android.models.GeniosLink
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
@@ -201,8 +204,34 @@ fun ArticleReaderScreen(
     // hier nur die Sprung-Aktion durch.
     onNavigateToSiteCredentials: (domain: String) -> Unit = {},
     viewModel: ArticleReaderViewModel = hiltViewModel(),
+    geniosViewModel: GeniosViewModel = hiltViewModel(),
 ) {
     val article by viewModel.article.collectAsState()
+    val geniosLibraries by geniosViewModel.libraries.collectAsState()
+    val geniosSelectedIds by geniosViewModel.selectedIds.collectAsState()
+    val geniosLoginDomains by geniosViewModel.loginDomains.collectAsState()
+    // Läuft bei jeder Rückkehr in den Reader neu, also auch nach Änderungen an den Zugangsdaten.
+    LaunchedEffect(Unit) {
+        geniosViewModel.refresh()
+        geniosViewModel.loadLoginDomains()
+    }
+    // Ein Such-Link je Genios-Adresse der angehakten Bibliotheken (siehe GeniosSearch). Leer auch
+    // bei Artikeln ohne Paywall und solange die eigenen Logins nicht geladen sind.
+    val geniosLinks = remember(article, geniosLibraries, geniosSelectedIds, geniosLoginDomains) {
+        val current = article
+        val loginDomains = geniosLoginDomains
+        val paywalled = current != null && (current.requiresLoginDomain != null || current.isPaywalled)
+        if (current == null || !paywalled || loginDomains == null || current.isProcessing || current.fileId != null) {
+            emptyList()
+        } else {
+            geniosLibraries.filter { it.id in geniosSelectedIds }.mapNotNull { library ->
+                GeniosSearch.url(
+                    current.url, current.title, current.author, current.siteName,
+                    current.publishedAt, loginDomains, library.host,
+                )?.let { GeniosLink(library.name, it) }
+            }.distinctBy { it.url }
+        }
+    }
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
     val deleted by viewModel.deleted.collectAsState()
@@ -660,6 +689,7 @@ fun ArticleReaderScreen(
                                 onRetry = { viewModel.retryPaywall() },
                                 onDismiss = { paywallBannerDismissed = true },
                                 modifier = Modifier.align(Alignment.TopCenter),
+                                geniosLinks = geniosLinks,
                             )
                         }
                         // Kein eigener, fixierter Header mehr über der WebView (Äquivalent zum iOS-
@@ -771,6 +801,12 @@ fun ArticleReaderScreen(
                                     } else {
                                         ReaderWebView(
                                             article = currentArticle,
+                                            // Mit Paywall-Banner steht der Button dort.
+                                            geniosLinks = if (currentArticle.requiresLoginDomain == null || paywallBannerDismissed) {
+                                                geniosLinks
+                                            } else {
+                                                emptyList()
+                                            },
                                             highlights = highlights,
                                             appearance = appearance,
                                             initialScrollProgress = initialScrollProgress ?: 0f,

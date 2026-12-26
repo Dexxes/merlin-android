@@ -6,6 +6,7 @@ import dev.merlin.android.models.CommentCreateRequest
 import dev.merlin.android.models.CommentUpdateRequest
 import dev.merlin.android.models.CommentsPayload
 import dev.merlin.android.models.FavoritedAtSerializer
+import dev.merlin.android.models.GeniosLibrariesResponse
 import dev.merlin.android.models.Highlight
 import dev.merlin.android.models.HighlightCreate
 import dev.merlin.android.models.HighlightUpdate
@@ -17,6 +18,7 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
@@ -214,6 +216,18 @@ interface MerlinApi {
 
     @PUT("api/settings")
     suspend fun updateSettings(@Body body: Settings): SuccessResponse
+
+    /** Alle Einstellungen roh, für Schlüssel außerhalb von [Settings] (`geniosLibraries`). */
+    @GET("api/settings")
+    suspend fun getRawSettings(): JsonObject
+
+    /** Speichert nur die genannten Einstellungen. */
+    @PUT("api/settings")
+    suspend fun updateRawSettings(@Body body: Map<String, String>): SuccessResponse
+
+    /** Bibliotheken mit GENIOS eBib (siehe `GeniosLibraryStore`). */
+    @GET("api/genios-libraries")
+    suspend fun getGeniosLibraries(): GeniosLibrariesResponse
 
     // ── Public Share ─────────────────────────────────────────────────────
     // Ein Artikel hat höchstens einen Share-Link (siehe ShareController im

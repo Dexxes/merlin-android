@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- "Search on Genios" button on articles that are behind a paywall, for newspapers
+  and magazines that public libraries offer through GENIOS, as on iOS and the web. It sits
+  centred below the title image and appears
+  once you tick a library you have a card for (under the subscription logins, or
+  in the app tour) and opens that library's search in the browser with the author
+  and the publication week; you sign in yourself. Not shown for sites where your
+  own subscription login works.
 - Videos remember their playback position and resume there, synced across
   devices with the server (Merlin server 1.1.1 or newer), as on iOS and the
   web. This covers the ARD/ZDF/3sat/Arte player, the lead video of an article

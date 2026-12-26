@@ -1,5 +1,7 @@
 package dev.merlin.android.ui.reader
 
+import androidx.compose.ui.res.stringResource
+import dev.merlin.android.models.GeniosLink
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Rect
@@ -97,6 +99,8 @@ fun ReaderWebView(
     commentCounts: Map<Int, Int> = emptyMap(),
     onOpenComments: (Int, String) -> Unit = { _, _ -> },
     onCommentAnchor: (CommentAnchor) -> Unit = {},
+    // „Bei Genios suchen“ unter dem Titelbild; leer = kein Button.
+    geniosLinks: List<GeniosLink> = emptyList(),
     // Wiedergabeposition des Artikel-Videos (Aufmacher-Video, YouTube).
     savedMediaPosition: () -> Double = { 0.0 },
     onMediaProgress: (Double, Double, Boolean) -> Unit = { _, _, _ -> },
@@ -157,6 +161,13 @@ fun ReaderWebView(
         ReaderHtmlBuilder.highlightsScript(highlights, commentCounts)
     }
     val highlightsScriptState = rememberUpdatedState(highlightsScript)
+    // Kommt wie die Markierungen per Skript in die Seite, weil die Links erst nach dem Laden feststehen.
+    val geniosLabel = stringResource(R.string.articleReader_searchOnGenios)
+    val geniosScript = remember(geniosLinks, geniosLabel, appearance.accentColorHex) {
+        ReaderHtmlBuilder.geniosScript(geniosLinks, geniosLabel, appearance.accentColorHex)
+    }
+    val geniosScriptState = rememberUpdatedState(geniosScript)
+    val lastAppliedGeniosRef = remember { arrayOfNulls<String>(1) }
     // Titelbild-URLs: diese Bilder lädt der Reader selbst und schneidet durchsichtige Ränder ab
     // (siehe [HeroImageTrimmer]), damit das Titelbild wirklich randlos erscheint.
     val heroUrls = remember(html, article.url) { HeroImageTrimmer.heroUrls(html, article.url) }
@@ -233,6 +244,8 @@ fun ReaderWebView(
                         val script = highlightsScriptState.value
                         lastAppliedScriptRef[0] = script
                         view.evaluateJavascript(script, null)
+                        lastAppliedGeniosRef[0] = geniosScriptState.value
+                        view.evaluateJavascript(geniosScriptState.value, null)
                         restoreScrollWithRetry(view as ScrollRangeWebView, initialScrollProgress, attemptsLeft = 8) {
                             restoreAppliedRef[0] = true
                         }
@@ -265,9 +278,15 @@ fun ReaderWebView(
                 pageLoadedRef[0] = false
                 // baseUrl = Artikel-URL, damit relative Bild-/Link-Pfade im Original-HTML aufgehen.
                 webView.loadDataWithBaseURL(article.url, html, "text/html", "utf-8", null)
-            } else if (pageLoadedRef[0] && lastAppliedScriptRef[0] != highlightsScript) {
-                lastAppliedScriptRef[0] = highlightsScript
-                webView.evaluateJavascript(highlightsScript, null)
+            } else if (pageLoadedRef[0]) {
+                if (lastAppliedScriptRef[0] != highlightsScript) {
+                    lastAppliedScriptRef[0] = highlightsScript
+                    webView.evaluateJavascript(highlightsScript, null)
+                }
+                if (lastAppliedGeniosRef[0] != geniosScript) {
+                    lastAppliedGeniosRef[0] = geniosScript
+                    webView.evaluateJavascript(geniosScript, null)
+                }
             }
         },
     )
