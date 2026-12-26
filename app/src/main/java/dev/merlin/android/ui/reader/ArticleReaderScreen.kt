@@ -806,13 +806,30 @@ fun ArticleReaderScreen(
                                         verticalArrangement = Arrangement.spacedBy(10.dp),
                                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = toolbarBottomPadding),
                                     ) {
-                                    if (onQuote != null) {
-                                        QuoteOpenButton(
-                                            background = MaterialTheme.colorScheme.surfaceVariant,
-                                            foreground = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            border = MaterialTheme.colorScheme.outlineVariant,
-                                            onClick = onQuote,
-                                        )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (onQuote != null) {
+                                            QuoteOpenButton(
+                                                background = MaterialTheme.colorScheme.surfaceVariant,
+                                                foreground = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                border = MaterialTheme.colorScheme.outlineVariant,
+                                                onClick = onQuote,
+                                            )
+                                        }
+                                        if (!currentArticle.isPdf) {
+                                            ReadFromHereButton(
+                                                background = MaterialTheme.colorScheme.surfaceVariant,
+                                                foreground = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                border = MaterialTheme.colorScheme.outlineVariant,
+                                                onClick = {
+                                                    documentActions?.readFromSpot(tapped?.id) { spot ->
+                                                        if (spot != null) {
+                                                            closeToolbar()
+                                                            ttsViewModel.readFrom(currentArticle, spot)
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        }
                                     }
                                     HighlightColorToolbar(
                                         // Gast-Markierungen und Kommentarstellen haben keine eigene Farbe zum Ändern.

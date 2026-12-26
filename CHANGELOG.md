@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- "Read from here": select a word (or tap a highlight) in an article and tap the
+  new button next to "Quote card" to have it read aloud from there. Needs a server
+  with the matching merlin-nextcloud change; older servers start at the beginning.
+
 ### Changed
 - No more side menus, as on iOS: the article list has floating buttons at the top
   (tag filter, reminders, settings, search, add) and a floating dock at the bottom

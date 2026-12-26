@@ -68,6 +68,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
@@ -654,6 +655,26 @@ fun QuoteOpenButton(background: Color, foreground: Color, border: Color, onClick
     ) {
         Icon(Icons.Filled.FormatQuote, contentDescription = null, tint = foreground, modifier = Modifier.size(20.dp))
         Text(stringResource(R.string.articleReader_quote_open), color = foreground, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Knopf „Ab hier vorlesen“ neben „Zitat-Tafel“. */
+@Composable
+fun ReadFromHereButton(background: Color, foreground: Color, border: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = modifier
+            .shadow(elevation = 10.dp, shape = shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .background(background, shape)
+            .border(1.dp, border, shape)
+            .clickable(onClick = onClick)
+            .height(40.dp)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = foreground, modifier = Modifier.size(20.dp))
+        Text(stringResource(R.string.articleReader_sideMenu_readFromHere), color = foreground, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
