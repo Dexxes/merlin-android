@@ -8,8 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- "Search on Genios" button in the reader for paywalled newspapers and magazines
-  that public libraries offer through GENIOS, as on iOS and the web. It appears
+- "Search on Genios" button on articles that are behind a paywall, for newspapers
+  and magazines that public libraries offer through GENIOS, as on iOS and the web. It appears
   once you tick a library you have a card for (under the subscription logins, or
   in the app tour) and opens that library's search in the browser with the author
   and the publication week; you sign in yourself. Not shown for sites where your

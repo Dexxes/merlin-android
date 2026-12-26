@@ -215,12 +215,13 @@ fun ArticleReaderScreen(
         geniosViewModel.refresh()
         geniosViewModel.loadLoginDomains()
     }
-    // Ein Such-Link je Genios-Adresse der angehakten Bibliotheken (siehe GeniosSearch). Leer auch,
-    // solange die eigenen Logins nicht geladen sind.
+    // Ein Such-Link je Genios-Adresse der angehakten Bibliotheken (siehe GeniosSearch). Leer auch
+    // bei Artikeln ohne Paywall und solange die eigenen Logins nicht geladen sind.
     val geniosLinks = remember(article, geniosLibraries, geniosSelectedIds, geniosLoginDomains) {
         val current = article
         val loginDomains = geniosLoginDomains
-        if (current == null || loginDomains == null || current.isProcessing || current.fileId != null) {
+        val paywalled = current != null && (current.requiresLoginDomain != null || current.isPaywalled)
+        if (current == null || !paywalled || loginDomains == null || current.isProcessing || current.fileId != null) {
             emptyList()
         } else {
             geniosLibraries.filter { it.id in geniosSelectedIds }.mapNotNull { library ->
