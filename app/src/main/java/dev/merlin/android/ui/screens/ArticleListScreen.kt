@@ -3,7 +3,12 @@ package dev.merlin.android.ui.screens
 import dev.merlin.android.viewmodel.GeniosViewModel
 import dev.merlin.android.ui.genios.GeniosLibraryPickerDialog
 import androidx.compose.animation.AnimatedVisibility
+import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -235,6 +240,28 @@ fun ArticleListScreen(
         }
     }
     val showChrome = chromeVisible || isAtTop || tourDone == false
+    // System-Navigationsleiste wie im Reader an die schwebenden Elemente koppeln: Sie
+    // verschwindet beim Runterscrollen und kommt beim Hochscrollen zurück. Ein Wisch vom
+    // unteren Rand zeigt sie solange kurz an.
+    val view = LocalView.current
+    LaunchedEffect(showChrome) {
+        if (view.isInEditMode) return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (showChrome) {
+            controller.show(WindowInsetsCompat.Type.navigationBars())
+        } else {
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            if (!view.isInEditMode) {
+                WindowCompat.getInsetsController((view.context as Activity).window, view)
+                    .show(WindowInsetsCompat.Type.navigationBars())
+            }
+        }
+    }
     val imeVisible = WindowInsets.isImeVisible
     val showDock = showChrome && !(searchVisible && imeVisible)
 

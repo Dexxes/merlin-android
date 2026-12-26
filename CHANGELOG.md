@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   back, archive, share and "…", and a fan button in landscape on phones.
 - Hands-free reading now starts from the "…" menu; the button setting under
   Appearance is gone.
+- The article list hides the Android navigation bar while you scroll down, as the
+  reader already does.
 
 ### Added
 - "Search on Genios" button on articles that are behind a paywall, for newspapers
