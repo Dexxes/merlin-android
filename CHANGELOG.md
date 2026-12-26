@@ -237,6 +237,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   connectivity returns, instead of being silently dropped
 
 ### Fixed
+- A YouTube video at the top of an article (e.g. heise.de c't uplink) is shown in
+  place of the lead image and can be played, flush below the header like the image.
 
 - Logging out in Settings now always returns to the login screen instead of
   showing "Unable to resolve host 'example.invalid'". Whether the list or the
