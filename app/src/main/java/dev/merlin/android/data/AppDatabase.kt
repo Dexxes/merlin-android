@@ -3,6 +3,8 @@ package dev.merlin.android.data
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Room-Datenbank für Abschnitt 4 (Persistenz/Offline-First). Bündelt
@@ -25,7 +27,9 @@ import androidx.room.TypeConverters
     // addTagIdsJson/removeTagIdsJson (Delta) ersetzt, um einen Tag-Overwrite-Bug
     // zu fixen (siehe Doc-Kommentar dort). Destruktiver Fallback: verlorene
     // Zeilen sind höchstens einzelne noch nicht synchronisierte Offline-Edits.
-    version = 5,
+    // v5 → v6: ReminderEntity.dirty (Abgleich mit dem Server), echte Migration
+    // ([MIGRATION_5_6]), damit bestehende Erinnerungen erhalten bleiben.
+    version = 6,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -36,4 +40,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun highlightDao(): HighlightDao
     abstract fun pendingHighlightMutationDao(): PendingHighlightMutationDao
+}
+
+/** Bestehende wartende Erinnerungen gelten als noch nicht hochgeladen, der erste Abgleich holt das nach. */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE reminders ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("UPDATE reminders SET dirty = 0 WHERE status != 'PENDING'")
+    }
 }

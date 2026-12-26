@@ -80,6 +80,18 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.merlin.android.R
+import dev.merlin.android.models.QuickReminder
+import dev.merlin.android.models.ReminderTimes
+import dev.merlin.android.models.quickReminderChoices
+import dev.merlin.android.ui.components.ReminderChips
+import dev.merlin.android.ui.components.ReminderDatePickerDialog
+import dev.merlin.android.ui.components.ReminderSyncHint
+import dev.merlin.android.ui.components.ReminderTimePickerDialog
+import dev.merlin.android.ui.components.combineTimeKeepDate
+import dev.merlin.android.ui.components.formatReminderDate
+import dev.merlin.android.ui.components.formatReminderTime
+import dev.merlin.android.ui.components.rememberReminderPermissionGate
+import java.util.Calendar
 import dev.merlin.android.models.Tag
 import dev.merlin.android.models.TagTree
 import dev.merlin.android.share.CompressionOption
@@ -131,6 +143,23 @@ fun ShareScreen(
     val finished by viewModel.finished.collectAsState()
     val focusManager = LocalFocusManager.current
     var newTagText by rememberSaveable { mutableStateOf("") }
+
+    // Erinnerung: nichts gewählt = „Aus“. Ein eigener Zeitpunkt steht allein in reminderAt.
+    var reminderKind by rememberSaveable { mutableStateOf<QuickReminder?>(null) }
+    var reminderAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    val reminderTimes by viewModel.preferencesStore.reminderTimes.collectAsState(initial = ReminderTimes())
+    val remindersSynced by viewModel.preferencesStore.remindersSynced.collectAsState(initial = false)
+    val permissionGate = rememberReminderPermissionGate()
+
+    fun save() {
+        focusManager.clearFocus()
+        val remindAt = reminderAt.takeIf { pendingFiles.isEmpty() }
+        if (remindAt == null) {
+            viewModel.confirmSave(newTagText)
+        } else {
+            permissionGate { viewModel.confirmSave(newTagText, remindAt) }
+        }
+    }
 
     LaunchedEffect(finished) { if (finished) onClose() }
     // Sobald wir im Extracting-Modus sind (angemeldet oder gerade frisch eingeloggt),
@@ -207,7 +236,16 @@ fun ShareScreen(
                             onToggleTag = viewModel::toggleTag,
                             newTagText = newTagText,
                             onNewTagTextChange = { newTagText = it },
-                            onDone = { focusManager.clearFocus(); viewModel.confirmSave(newTagText) },
+                            onDone = { save() },
+                            reminder = {
+                                ShareReminderRow(
+                                    times = reminderTimes,
+                                    kind = reminderKind,
+                                    remindAt = reminderAt,
+                                    synced = remindersSynced,
+                                    onChange = { kind, millis -> reminderKind = kind; reminderAt = millis },
+                                )
+                            },
                         )
                         Mode.EXTRACTING, Mode.SAVING -> StatusContent(message = null, showSpinner = true)
                         Mode.UPLOADING -> UploadingContent(uploadProgress)
@@ -221,7 +259,7 @@ fun ShareScreen(
                 }
                 if (mode == Mode.STAGING) {
                     Button(
-                        onClick = { focusManager.clearFocus(); viewModel.confirmSave(newTagText) },
+                        onClick = { save() },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -331,6 +369,7 @@ private fun StagingContent(
     newTagText: String,
     onNewTagTextChange: (String) -> Unit,
     onDone: () -> Unit,
+    reminder: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -381,6 +420,64 @@ private fun StagingContent(
             // Wie iOS: „Fertig“ auf der Tastatur speichert.
             keyboardActions = KeyboardActions(onDone = { onDone() }),
             modifier = Modifier.fillMaxWidth(),
+        )
+
+        // Erinnern gibt es nur für Artikel, nicht für geteilte Dateien.
+        if (files.isEmpty()) reminder()
+    }
+}
+
+/** Die Zeile „Erinnern“: Schnellauswahl, eigener Zeitpunkt, gewählter Termin. */
+@Composable
+private fun ShareReminderRow(
+    times: ReminderTimes,
+    kind: QuickReminder?,
+    remindAt: Long?,
+    synced: Boolean,
+    onChange: (QuickReminder?, Long?) -> Unit,
+) {
+    var showDatePicker by remember { mutableStateOf(false) }
+    // Zwischenstand zwischen Datums- und Uhrzeit-Dialog.
+    var pickedDate by remember { mutableStateOf<Long?>(null) }
+    val initial = remindAt ?: (System.currentTimeMillis() + 24 * 60 * 60 * 1000L)
+
+    Column {
+        Text(stringResource(R.string.reminders_quick_label), style = MaterialTheme.typography.labelLarge)
+        ReminderChips(
+            choices = quickReminderChoices(times),
+            selected = kind,
+            customSelected = kind == null && remindAt != null,
+            onQuick = { quick, millis -> onChange(quick, millis) },
+            onCustom = { showDatePicker = true },
+            onOff = { onChange(null, null) },
+        )
+        if (remindAt != null) {
+            Text(
+                formatReminderDate(remindAt) + ", " + formatReminderTime(remindAt),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ReminderSyncHint(remindAt, synced, Modifier.padding(top = 4.dp))
+        }
+    }
+
+    if (showDatePicker) {
+        ReminderDatePickerDialog(
+            millis = initial,
+            onConfirm = { pickedDate = it; showDatePicker = false },
+            onDismiss = { showDatePicker = false },
+        )
+    }
+    pickedDate?.let { date ->
+        val current = remember(date) { Calendar.getInstance().apply { timeInMillis = date } }
+        ReminderTimePickerDialog(
+            hour = current.get(Calendar.HOUR_OF_DAY),
+            minute = current.get(Calendar.MINUTE),
+            onConfirm = { hour, minute ->
+                onChange(null, combineTimeKeepDate(hour, minute, date))
+                pickedDate = null
+            },
+            onDismiss = { pickedDate = null },
         )
     }
 }
