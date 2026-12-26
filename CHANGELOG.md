@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   reader already does.
 
 ### Added
+- Card view shows two columns in landscape, on phones and tablets.
 - Sites Merlin cannot read are reported as soon as you save them (share sheet and
   "+"), and no article is created. Needs the matching merlin-nextcloud or
   standalone server.
