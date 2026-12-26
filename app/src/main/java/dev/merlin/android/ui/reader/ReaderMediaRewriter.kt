@@ -61,6 +61,7 @@ object ReaderMediaRewriter {
     fun promoteHeroVideo(html: String): String {
         val marker = parseMarker(html) ?: return html
         if (marker.kind != "video") return html
+        if (marker.delivery == "embed") return marker.src?.let { promoteHeroEmbed(it, html) } ?: html
         val delivery = marker.delivery?.takeIf { it == "file" || it == "hls" } ?: return html
         val src = marker.src ?: return html
         val markerMatch = markerDivRegex.find(html) ?: return html
@@ -102,6 +103,35 @@ object ReaderMediaRewriter {
             tag.substring(0, at) + " class=\"merlin-inline-media\"" + tag.substring(at)
         }
         return result.substring(0, tagStart) + newTag + result.substring(tagEnd)
+    }
+
+    private val youtubeSrcRegex =
+        Regex("""^https://(?:www\.)?youtube(?:-nocookie)?\.com/embed/[A-Za-z0-9_-]+(?:\?.*)?$""")
+    private val imageTagRegex = Regex("""<img\b""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Port von `MediaMarker.promoteHeroEmbed`: YouTube-Video als Aufmacher (Marker mit
+     * `delivery == embed`, z. B. heise.de oder youtube.com). Ein `<iframe>` in der Hero-Figure
+     * ersetzt das Bild, [rewriteYouTubeEmbeds] macht daraus die Vorschau-Karte. Das Bild bleibt
+     * ausgeblendet im DOM, damit sich die Tag-Zähler der Highlight-XPaths nicht verschieben; der
+     * Marker mit seinem „Zum Video“-Link wird ebenso ausgeblendet.
+     */
+    private fun promoteHeroEmbed(src: String, content: String): String {
+        if (!youtubeSrcRegex.matches(src)) return content
+        val markerStart = markerDivRegex.find(content)?.range?.first ?: return content
+        val html = content.replaceRange(markerStart, markerStart + 4, "<div style=\"display:none\"")
+
+        val iframe = "<iframe src=\"${src.replace("\"", "&quot;")}\"></iframe>"
+        val hero = leadingHeroRegex.find(html)
+        val insert = hero
+            ?.takeIf { figureOpenTagRegex.containsMatchIn(it.value) }
+            ?.let { figureInsertRegex.find(it.value) }
+        if (hero == null || insert == null) return "<figure>$iframe</figure>$html"
+
+        val at = insert.range.first
+        val figure = (hero.value.substring(0, at) + iframe + hero.value.substring(at))
+            .replace(imageTagRegex, "<img style=\"display:none\"")
+        return html.replaceRange(hero.range, figure)
     }
 
     // MARK: – YouTube-Embeds
