@@ -234,7 +234,6 @@ private fun LightboxContent(state: LightboxState, onDismiss: () -> Unit, imageLo
             LightboxCaption(
                 text = caption,
                 aspectRatio = aspectRatios[state.imageURLs[visibleIndex]],
-                hasCounter = imageCount > 1,
                 page = visibleIndex,
                 modifier = Modifier.graphicsLayer {
                     alpha = backdropAlpha
@@ -247,9 +246,10 @@ private fun LightboxContent(state: LightboxState, onDismiss: () -> Unit, imageLo
             visible = imageCount > 1 && !controlsHidden,
             enter = fadeIn(),
             exit = fadeOut(),
+            // Oben mittig auf Höhe des Schließen-Knopfs.
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 28.dp),
+                .align(Alignment.TopCenter)
+                .padding(top = 64.dp),
         ) {
             Text(
                 "${visibleIndex + 1} / $imageCount",
@@ -261,9 +261,9 @@ private fun LightboxContent(state: LightboxState, onDismiss: () -> Unit, imageLo
 }
 
 /**
- * Das Dialogfenster füllt den ganzen Bildschirm und blendet die Navigationsleiste aus (ein Wisch
- * vom Rand holt sie kurz zurück). Beim Schließen verschwindet das Fenster samt dieser
- * Einstellung, die Leiste des Readers bleibt also, wie sie war.
+ * Das Dialogfenster füllt den ganzen Bildschirm und blendet Status- und Navigationsleiste aus (ein
+ * Wisch vom Rand holt sie kurz zurück). Beim Schließen verschwindet das Fenster samt dieser
+ * Einstellung, die Leisten des Readers bleiben also, wie sie waren.
  */
 @Composable
 private fun ImmersiveDialogWindow() {
@@ -281,7 +281,7 @@ private fun ImmersiveDialogWindow() {
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = false
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.navigationBars())
+            controller.hide(WindowInsetsCompat.Type.systemBars())
         }
         onDispose {}
     }
@@ -295,7 +295,6 @@ private fun ImmersiveDialogWindow() {
 private fun LightboxCaption(
     text: String,
     aspectRatio: Float?,
-    hasCounter: Boolean,
     page: Int,
     modifier: Modifier = Modifier,
 ) {
@@ -308,15 +307,15 @@ private fun LightboxCaption(
         if (!landscape && aspectRatio == null) return@BoxWithConstraints
         val screenWidth = constraints.maxWidth.toFloat()
         val screenHeight = constraints.maxHeight.toFloat()
-        // Gleiche Maße wie `LightboxCaption.textTop` in iOS.
+        // Wie `LightboxCaption.textTop` in iOS, nur ohne Platz für den Live-Text-Knopf.
         val textTop = with(LocalDensity.current) {
             if (landscape) {
-                maxOf(0f, screenHeight - height - (if (hasCounter) 76.dp else 20.dp).toPx())
+                maxOf(0f, screenHeight - height - 16.dp.toPx())
             } else {
-                // Unterkante des mittig eingepassten Bildes, aber über dem Zähler.
+                // Unterkante des mittig eingepassten Bildes, aber noch ganz auf dem Bildschirm.
                 val imageHeight = minOf(screenHeight, screenWidth / aspectRatio!!)
                 val below = (screenHeight + imageHeight) / 2 + 12.dp.toPx()
-                val lowest = screenHeight - 110.dp.toPx() - height
+                val lowest = screenHeight - 24.dp.toPx() - height
                 maxOf(0f, minOf(below, lowest))
             }
         }
