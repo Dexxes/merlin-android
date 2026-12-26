@@ -88,12 +88,15 @@ class ReminderBroadcastReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        // Der Satz endet mit einem Doppelpunkt, der Name des Gespeicherten folgt darauf.
+        val text = "${context.getString(R.string.reminders_notification_body)} $articleTitle"
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             // Platzhalter-Icon, bis ein eigenes App-/Statusbar-Icon hinterlegt ist
             // (siehe Structure.md "Bekannte offene Punkte").
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(articleTitle)
-            .setContentText(context.getString(R.string.reminders_notification_body))
+            .setContentTitle("Merlin")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(open)

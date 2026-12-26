@@ -514,7 +514,7 @@
     <string name="reminders_list_emptyMessage">"Tap \"Set Reminder\" in the article menu to create one."</string>
     <string name="reminders_list_emptyTitle">"No Reminders"</string>
     <string name="reminders_list_title">"Reminders"</string>
-    <string name="reminders_notification_body">"Your saved article is waiting for you."</string>
+    <string name="reminders_notification_body">"You asked me to remind you of this:"</string>
     <string name="reminders_quick_custom">"Pick date &amp; time"</string>
     <string name="reminders_quick_label">"Remind me"</string>
     <string name="reminders_quick_nextWeek">"Next week"</string>

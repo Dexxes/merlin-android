@@ -514,7 +514,7 @@
     <string name="reminders_list_emptyMessage">"Tippe im Artikelmenü auf \"Erinnern\", um eine Erinnerung zu setzen."</string>
     <string name="reminders_list_emptyTitle">"Keine Erinnerungen"</string>
     <string name="reminders_list_title">"Erinnerungen"</string>
-    <string name="reminders_notification_body">"Dein gespeicherter Artikel wartet auf dich."</string>
+    <string name="reminders_notification_body">"Du hast mich gebeten, dich hieran zu erinnern:"</string>
     <string name="reminders_quick_custom">"Eigener Zeitpunkt"</string>
     <string name="reminders_quick_label">"Erinnern"</string>
     <string name="reminders_quick_nextWeek">"Nächste Woche"</string>
