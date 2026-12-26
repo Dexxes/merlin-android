@@ -165,12 +165,17 @@ class TtsService : MediaSessionService() {
     }
 
     private val sessionCallback = object : MediaSession.Callback {
-        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
-            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            // Der Dienst ist exportiert: nur die App selbst und das System dürfen steuern.
+            if (controller.packageName != packageName && !controller.isTrusted) {
+                return MediaSession.ConnectionResult.reject()
+            }
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(
                     MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(STOP_COMMAND).build(),
                 )
                 .build()
+        }
 
         override fun onCustomCommand(
             session: MediaSession,
@@ -191,6 +196,10 @@ class TtsService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
+            // Die Anfrage trägt die Anmeldedaten: Adressen nimmt der Dienst nur von der App selbst an.
+            if (controller.packageName != packageName) {
+                return Futures.immediateFailedFuture(UnsupportedOperationException())
+            }
             mediaItems.firstOrNull()?.mediaId?.toIntOrNull()?.let { mediaSession.setSessionActivity(openArticle(it)) }
             return Futures.immediateFuture(
                 mediaItems.map { it.buildUpon().setUri(it.requestMetadata.mediaUri).build() }.toMutableList(),
