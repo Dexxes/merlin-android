@@ -56,6 +56,10 @@ interface MerlinApi {
         @Query("offset") offset: Int = 0,
     ): List<Article>
 
+    /** Domains, für die gar keine Hinzufügen-Anfrage rausgeht, siehe `data/UnsupportedSites.kt`. */
+    @GET("api/unsupported-sites")
+    suspend fun getUnsupportedSites(): UnsupportedSitesResponse
+
     @POST("api/articles")
     suspend fun createArticle(@Body body: CreateArticleRequest): Article
 
@@ -324,7 +328,15 @@ data class CategoryCounts(
 )
 
 @Serializable
-data class CreateArticleRequest(val url: String, val tagIds: List<Int> = emptyList())
+data class CreateArticleRequest(
+    val url: String,
+    val tagIds: List<Int> = emptyList(),
+    /** Server antwortet für nicht unterstützte Seiten mit 422 statt einen leeren Artikel anzulegen. */
+    val rejectUnsupported: Boolean = false,
+)
+
+@Serializable
+data class UnsupportedSitesResponse(val domains: List<String> = emptyList())
 
 @Serializable
 data class UpdateArticleRequest(
