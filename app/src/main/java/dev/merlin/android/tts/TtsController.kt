@@ -34,7 +34,7 @@ class TtsController @Inject constructor(
 
     private var future: ListenableFuture<MediaController>? = null
 
-    fun start(article: Article) {
+    fun start(article: Article, spot: ReadAloudSpot? = null) {
         val lang = TtsLanguage.detect(article.excerpt ?: article.title, Locale.getDefault().language)
         store.state.value = TtsState(
             articleId = article.id,
@@ -42,9 +42,17 @@ class TtsController @Inject constructor(
             isLoading = true,
             stepRes = R.string.tts_step_preparingText,
             // Ersatz, bis der Server die Dauer nennt (siehe `TtsService`), wie iOS: 72 s je Lesezeit-Minute.
-            totalMs = article.readingTime.takeIf { it > 0 }?.let { it * 72_000L },
+            totalMs = article.readingTime.takeIf { it > 0 }?.let { (it * 72_000L * (1 - (spot?.pos ?: 0.0))).toLong() },
         )
         val uri = "${NetworkModule.PLACEHOLDER_BASE_URL}api/articles/${article.id}/tts?lang=$lang".toUri()
+            .buildUpon()
+            .apply {
+                if (spot != null) {
+                    appendQueryParameter("from", spot.from)
+                    appendQueryParameter("pos", String.format(Locale.ROOT, "%.4f", spot.pos))
+                }
+            }
+            .build()
         val item = MediaItem.Builder()
             .setMediaId(article.id.toString())
             // Die URI selbst kommt nicht durch die Session, siehe `onAddMediaItems` im Service.

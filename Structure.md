@@ -461,6 +461,7 @@ Reader wie bei `delete()` verlassen).
 | `tts/TtsController.kt` | Steuerung aus der Oberfläche über einen `MediaController`, Dauer geschätzt aus der Lesezeit |
 | `tts/TtsStore.kt` | Gemeinsamer Stand (`TtsState`) von Dienst und Oberfläche |
 | `tts/TtsLanguage.kt` | Sprache (de, en, es, fr, it) über häufige Wörter, ohne ML Kit (F-Droid) |
+| `tts/ReadAloudSpot.kt` | Startstelle für „Ab hier vorlesen“ (Text ab dort und Lage), Knopf neben „Zitat-Tafel“ |
 | `viewmodel/TtsViewModel.kt`, `ui/components/TtsPlayerViews.kt` | Zugang für Reader und Liste; Player-Kapsel am Dock und Mini-Player der Liste |
 
 ## Bewusst noch nicht angelegt

@@ -333,6 +333,7 @@
     <string name="articleReader_sideMenu_openInBrowser">"Im Browser öffnen"</string>
     <string name="articleReader_sideMenu_openViaArchive">"Via archive.ph öffnen"</string>
     <string name="articleReader_sideMenu_publicLink">"Öffentlichen Link erstellen"</string>
+    <string name="articleReader_sideMenu_readFromHere">"Ab hier vorlesen"</string>
     <string name="articleReader_sideMenu_removeFavorite">"Aus Favoriten entfernen"</string>
     <string name="articleReader_sideMenu_reportArticle">"Artikel melden…"</string>
     <string name="articleReader_sideMenu_setReminder">"Erinnern…"</string>
