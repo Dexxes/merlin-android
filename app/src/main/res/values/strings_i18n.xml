@@ -163,6 +163,7 @@
     <string name="articleList_filter_videos">"Videos"</string>
     <string name="articleList_loadMore_retryButton">"Load older articles"</string>
     <string name="articleList_miniPlayer_fallbackTitle">"Reading aloud"</string>
+    <string name="articleList_scrollToTop">"Scroll to top"</string>
     <string name="articleList_searchPlaceholder">"Search articles"</string>
     <string name="articleList_unconfigured_message">"Open Settings and enter your Nextcloud URL, username, and app password."</string>
     <string name="articleList_unconfigured_openSettingsButton">"Open Settings"</string>
