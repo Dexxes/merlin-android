@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   reader already does.
 
 ### Added
+- "Hide archived" as the first item of the gear menu while a tag is open. It
+  replaces the eye button there, and the choice is remembered.
 - "Search on Genios" button on articles that are behind a paywall, for newspapers
   and magazines that public libraries offer through GENIOS, as on iOS and the web. It sits
   centred below the title image and appears

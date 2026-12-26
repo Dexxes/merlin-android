@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Headphones
@@ -70,6 +69,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -155,16 +156,9 @@ fun ListTopChrome(
     ) {
         FloatingSurface {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // In der Einzel-Tag-Ansicht schaltet derselbe Knopf die Archiv-Sichtbarkeit.
-                if (selectedTagId != null) {
-                    FloatingButton(
-                        icon = if (showArchivedInTagView) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                        contentDescription = stringResource(
-                            if (showArchivedInTagView) R.string.android_articleList_hideArchived else R.string.android_articleList_showArchived,
-                        ),
-                        onClick = onToggleArchivedInTagView,
-                    )
-                } else {
+                // In der Einzel-Tag-Ansicht ergibt der Tag-Filter keinen Sinn; dort steht
+                // „Archivierte ausblenden“ im Zahnrad-Menü.
+                if (selectedTagId == null) {
                     BadgedBox(badge = { if (excludedTagCount > 0) Badge { Text("$excludedTagCount") } }) {
                         FloatingButton(
                             icon = Icons.Filled.VisibilityOff,
@@ -172,8 +166,8 @@ fun ListTopChrome(
                             onClick = onTagFilter,
                         )
                     }
+                    FloatingDivider()
                 }
-                FloatingDivider()
                 FloatingButton(
                     icon = Icons.Outlined.Notifications,
                     contentDescription = stringResource(R.string.reminders_list_title),
@@ -187,6 +181,22 @@ fun ListTopChrome(
                         onClick = { menuOpen = true },
                     )
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (selectedTagId != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.articleList_hideArchived)) },
+                                leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
+                                trailingIcon = if (showArchivedInTagView) {
+                                    null
+                                } else {
+                                    { Icon(Icons.Filled.Check, contentDescription = null) }
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    onToggleArchivedInTagView()
+                                },
+                                modifier = Modifier.semantics { selected = !showArchivedInTagView },
+                            )
+                        }
                         MenuItem(Icons.Filled.Settings, stringResource(R.string.common_settings)) {
                             menuOpen = false
                             onSettings()
