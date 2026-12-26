@@ -116,6 +116,14 @@ class ArticlesViewModel @Inject constructor(
     private val _articles = MutableStateFlow<List<Article>>(emptyList())
     val articles: StateFlow<List<Article>> = _articles.asStateFlow()
 
+    /** IDs, die eine Aktualisierung neu in die offene Ansicht gebracht hat; ihre Karten schieben sich ein. */
+    private val _slideInIds = MutableStateFlow<Set<Int>>(emptySet())
+    val slideInIds: StateFlow<Set<Int>> = _slideInIds.asStateFlow()
+
+    fun onSlidIn(id: Int) {
+        _slideInIds.value = _slideInIds.value - id
+    }
+
     private val _selectedFilter = MutableStateFlow(ArticleFilter.DEFAULT)
     val selectedFilter: StateFlow<ArticleFilter> = _selectedFilter.asStateFlow()
 
@@ -520,6 +528,12 @@ class ArticlesViewModel @Inject constructor(
                     fetch.await()
                 }
                 if (generation != loadGeneration) return@launch
+                val known = _articles.value.map { it.id }.toSet()
+                _slideInIds.value = if (loadedViewKey == viewKey && known.isNotEmpty()) {
+                    page.articles.map { it.id }.filterNot { it in known }.toSet()
+                } else {
+                    emptySet()
+                }
                 _articles.value = page.articles
                 _isOffline.value = false
                 _rawOffset.value = page.rawCount
@@ -793,6 +807,7 @@ class ArticlesViewModel @Inject constructor(
         val resolvedIds = resolveTagIds(pendingTagNames, newTagParentId)
         val allIds = withParentOf(tagIds + resolvedIds, newTagParentId.takeIf { resolvedIds.isNotEmpty() })
         val article = api.createCheckedArticle(url, allIds.toList())
+        _slideInIds.value = _slideInIds.value + article.id
         _articles.value = listOf(article) + _articles.value
         _counts.value = _counts.value.let { it.copy(pages = it.pages.copy(total = it.pages.total + 1)) }
         articleCacheService.upsert(article)

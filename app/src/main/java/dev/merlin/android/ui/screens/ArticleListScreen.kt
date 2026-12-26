@@ -87,6 +87,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import dev.merlin.android.R
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.ArticleFilter
@@ -114,6 +118,7 @@ fun ArticleListScreen(
 ) {
     val articles by viewModel.filteredArticles.collectAsState()
     val allLoaded by viewModel.articles.collectAsState()
+    val slideInIds by viewModel.slideInIds.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
@@ -319,6 +324,15 @@ fun ArticleListScreen(
                                     visibleListState = listState
                                     onDispose { if (visibleListState === listState) visibleListState = null }
                                 }
+                                // Steht die Liste ganz oben, hielte LazyColumn die bisher erste Karte
+                                // fest und neue lägen unsichtbar darüber.
+                                SideEffect {
+                                    if (isCardView && articles.firstOrNull()?.id in slideInIds &&
+                                        listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                                    ) {
+                                        listState.requestScrollToItem(0)
+                                    }
+                                }
                                 LazyColumn(
                                     state = listState,
                                     // Platz für die schwebenden Knöpfe oben und das Dock unten.
@@ -336,6 +350,10 @@ fun ArticleListScreen(
                                         if (isCardView) {
                                             ArticleGridCard(
                                                 article = article,
+                                                // Übrige Karten rücken weich nach, neue gleiten herein.
+                                                modifier = Modifier
+                                                    .animateItem(fadeInSpec = null, placementSpec = tween(SLIDE_IN_MILLIS), fadeOutSpec = null)
+                                                    .slideIn(article.id in slideInIds) { viewModel.onSlidIn(article.id) },
                                                 imageLoader = viewModel.imageLoader,
                                                 onClick = { onArticleClick(article.id) },
                                                 onToggleFavorite = { viewModel.toggleFavorite(article) },
@@ -690,5 +708,23 @@ private fun EmptyState(
         OutlinedButton(onClick = onRefresh, modifier = Modifier.padding(top = 4.dp)) {
             Text(stringResource(R.string.articleList_emptyState_refreshButton))
         }
+    }
+}
+
+private const val SLIDE_IN_MILLIS = 400
+
+/** Lässt eine neue Karte von etwas weiter oben einblenden. */
+@Composable
+private fun Modifier.slideIn(active: Boolean, onDone: () -> Unit): Modifier {
+    val progress = remember { Animatable(if (active) 0f else 1f) }
+    LaunchedEffect(active) {
+        if (active) {
+            progress.animateTo(1f, tween(SLIDE_IN_MILLIS))
+            onDone()
+        }
+    }
+    return graphicsLayer {
+        alpha = progress.value
+        translationY = (progress.value - 1f) * 24.dp.toPx()
     }
 }

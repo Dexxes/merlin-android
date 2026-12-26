@@ -259,6 +259,7 @@ fun ArticleGridCard(
                     accentColorHex = accentColorHex,
                     cornerRadius = 0.dp,
                     isPdf = article.isPdf,
+                    crossfade = true,
                 )
                 if (isMarkedArchived) {
                     ArchivedBadge(modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
