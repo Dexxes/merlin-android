@@ -435,7 +435,6 @@
     <string name="onboarding_cardControls_title">"Bedienung"</string>
     <string name="onboarding_crossPromo_body">"Speichere unterwegs über das Teilen-Menü, am Rechner im Browser und aus E-Mails in Thunderbird. Lies dann auf jedem Gerät weiter, wo du aufgehört hast, mit denselben Markierungen und Schlagworten."</string>
     <string name="onboarding_crossPromo_edge">"Edge: Seiten und Links speichern"</string>
-    <string name="onboarding_crossPromo_firefox">"Firefox: Seiten und Links speichern"</string>
     <string name="onboarding_crossPromo_shareLink">"Link teilen"</string>
     <string name="onboarding_crossPromo_thunderbird">"Thunderbird: Links und ganze E-Mails speichern"</string>
     <string name="onboarding_crossPromo_title">"Merlin entfaltet sich im Zusammenspiel"</string>

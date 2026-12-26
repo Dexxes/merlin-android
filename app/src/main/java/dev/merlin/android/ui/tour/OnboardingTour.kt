@@ -538,8 +538,8 @@ private fun TourCard(
 // MARK: – Andere Merlin-Apps
 
 /**
- * Store-Seiten der Erweiterungen. Firefox steht ohne Link in der Liste, weil die Erweiterung noch
- * nicht öffentlich auf AMO gelistet ist. iOS wird hier bewusst nicht genannt (Store-Regeln zu
+ * Store-Seiten der Erweiterungen. Firefox fehlt, weil die Erweiterung noch nicht
+ * öffentlich auf AMO gelistet ist. iOS wird hier bewusst nicht genannt (Store-Regeln zu
  * anderen Mobilplattformen).
  */
 private const val THUNDERBIRD_ADDON_URL = "https://addons.thunderbird.net/thunderbird/addon/merlin/"
@@ -563,8 +563,6 @@ private fun CrossPromoList(webUrl: String?, accent: Color, modifier: Modifier = 
                 }
             }
         }
-        // Ohne Aktion, solange es keine öffentliche Store-Seite gibt.
-        CrossPromoRow(Icons.Filled.Extension, stringResource(R.string.onboarding_crossPromo_firefox), accent = accent)
         CrossPromoRow(Icons.Filled.Extension, stringResource(R.string.onboarding_crossPromo_edge), shareTitle, accent) {
             shareLink(context, EDGE_ADDON_URL, shareTitle)
         }
@@ -585,9 +583,9 @@ private fun shareLink(context: Context, url: String, title: String) {
 private fun CrossPromoRow(
     icon: ImageVector,
     text: String,
-    action: String? = null,
+    action: String,
     accent: Color,
-    onClick: () -> Unit = {},
+    onClick: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -604,15 +602,13 @@ private fun CrossPromoRow(
             color = Color.White.copy(alpha = 0.9f),
             modifier = Modifier.weight(1f),
         )
-        if (action != null) {
-            Button(
-                onClick = onClick,
-                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent)),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                modifier = Modifier.heightIn(min = 32.dp),
-            ) {
-                Text(action, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-            }
+        Button(
+            onClick = onClick,
+            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent)),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.heightIn(min = 32.dp),
+        ) {
+            Text(action, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }
