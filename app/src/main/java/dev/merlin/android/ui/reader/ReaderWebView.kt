@@ -99,7 +99,7 @@ fun ReaderWebView(
     commentCounts: Map<Int, Int> = emptyMap(),
     onOpenComments: (Int, String) -> Unit = { _, _ -> },
     onCommentAnchor: (CommentAnchor) -> Unit = {},
-    // „Bei Genios suchen“ unter dem Header; leer = kein Button.
+    // „Bei Genios suchen“ unter dem Titelbild; leer = kein Button.
     geniosLinks: List<GeniosLink> = emptyList(),
     // Wiedergabeposition des Artikel-Videos (Aufmacher-Video, YouTube).
     savedMediaPosition: () -> Double = { 0.0 },
@@ -163,7 +163,9 @@ fun ReaderWebView(
     val highlightsScriptState = rememberUpdatedState(highlightsScript)
     // Kommt wie die Markierungen per Skript in die Seite, weil die Links erst nach dem Laden feststehen.
     val geniosLabel = stringResource(R.string.articleReader_searchOnGenios)
-    val geniosScript = remember(geniosLinks, geniosLabel) { ReaderHtmlBuilder.geniosScript(geniosLinks, geniosLabel) }
+    val geniosScript = remember(geniosLinks, geniosLabel, appearance.accentColorHex) {
+        ReaderHtmlBuilder.geniosScript(geniosLinks, geniosLabel, appearance.accentColorHex)
+    }
     val geniosScriptState = rememberUpdatedState(geniosScript)
     val lastAppliedGeniosRef = remember { arrayOfNulls<String>(1) }
     // Titelbild-URLs: diese Bilder lädt der Reader selbst und schneidet durchsichtige Ränder ab

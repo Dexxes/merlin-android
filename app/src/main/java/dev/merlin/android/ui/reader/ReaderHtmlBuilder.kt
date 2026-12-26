@@ -214,11 +214,13 @@ object ReaderHtmlBuilder {
         }
 
     /**
-     * Setzt „Bei Genios suchen“ unter den Header bzw. entfernt den Block wieder (leere [links]).
-     * Außerhalb von `#merlin-content`, damit sich die XPaths der Markierungen nicht verschieben.
+     * Setzt „Bei Genios suchen“ unter das Titelbild (ohne Titelbild unter den Header) bzw. entfernt
+     * den Block wieder (leere [links]). Zentriert und im Plakatstil: Fläche in [accentHex], Lupe,
+     * gesperrte Großbuchstaben. Als eigenes Element `<merlin-genios>` wie die Support-Box, damit sich
+     * die XPaths der Markierungen nicht verschieben (siehe [buildSupportBoxScript]).
      * Bei mehreren Bibliotheken klappt ein `<details>` die Auswahl auf. Alle Texte per `textContent`.
      */
-    fun geniosScript(links: List<GeniosLink>, label: String): String {
+    fun geniosScript(links: List<GeniosLink>, label: String, accentHex: String): String {
         val data = buildJsonArray {
             links.forEach { link ->
                 add(buildJsonObject {
@@ -228,13 +230,25 @@ object ReaderHtmlBuilder {
             }
         }
         val title = JsonPrimitive(label)
+        val accent = if (HEX_COLOR.matches(accentHex)) accentHex else "#FF3B30"
+        val onAccent = PosterColors.onAccentHex(accent)
         return """
             (function() {
-              var old = document.getElementById('merlin-genios'); if (old) old.remove();
+              var old = document.querySelector('merlin-genios'); if (old) old.remove();
               var links = $data, label = $title;
               var header = document.getElementById('merlin-header');
               if (!links.length || !header) return;
-              var style = 'display:inline-block;margin:4px 8px 4px 0;padding:8px 14px;border:1px solid currentColor;border-radius:20px;color:inherit;text-decoration:none;';
+              var style = 'display:inline-flex;align-items:center;justify-content:center;gap:10px;margin:4px 0;padding:14px 24px;background:$accent;color:$onAccent;border-radius:2px;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:2px;line-height:1.3;text-transform:uppercase;cursor:pointer;';
+              function icon() {
+                var ns = 'http://www.w3.org/2000/svg';
+                var svg = document.createElementNS(ns, 'svg');
+                var attrs = {width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'square', 'aria-hidden': 'true'};
+                Object.keys(attrs).forEach(function(key) { svg.setAttribute(key, attrs[key]); });
+                var path = document.createElementNS(ns, 'path');
+                path.setAttribute('d', 'M11.1 6.5a4.6 4.6 0 1 1-9.2 0a4.6 4.6 0 1 1 9.2 0M10 10l4.4 4.4');
+                svg.appendChild(path);
+                return svg;
+              }
               function anchor(link, text) {
                 var a = document.createElement('a');
                 a.href = link.url; a.textContent = text; a.style.cssText = style;
@@ -243,20 +257,30 @@ object ReaderHtmlBuilder {
                 });
                 return a;
               }
-              var box = document.createElement('div');
-              box.id = 'merlin-genios';
-              box.style.cssText = 'padding:12px 20px 0;-webkit-user-select:none;user-select:none;';
+              var box = document.createElement('merlin-genios');
+              var hero = document.body.classList.contains('merlin-leads-hero')
+                ? document.querySelector('#merlin-content > figure:first-child, #merlin-content > img:first-child')
+                : null;
+              box.style.cssText = 'display:block;text-align:center;padding:' + (hero ? '12px 0' : '12px 20px 0') + ';-webkit-user-select:none;user-select:none;';
               if (links.length === 1) {
-                box.appendChild(anchor(links[0], label));
+                var button = anchor(links[0], label);
+                button.insertBefore(icon(), button.firstChild);
+                box.appendChild(button);
               } else {
                 var details = document.createElement('details');
                 var summary = document.createElement('summary');
-                summary.textContent = label; summary.style.cssText = style + 'cursor:pointer;';
+                summary.textContent = label; summary.style.cssText = style;
+                summary.insertBefore(icon(), summary.firstChild);
                 details.appendChild(summary);
-                links.forEach(function(link) { details.appendChild(anchor(link, link.name)); });
+                links.forEach(function(link) {
+                  var row = document.createElement('div');
+                  row.appendChild(anchor(link, link.name));
+                  details.appendChild(row);
+                });
                 box.appendChild(details);
               }
-              header.parentNode.insertBefore(box, header.nextSibling);
+              var after = hero || header;
+              after.parentNode.insertBefore(box, after.nextSibling);
             })();
         """.trimIndent()
     }
