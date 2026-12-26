@@ -72,6 +72,8 @@ object ReaderHtmlBuilder {
         val readingTimeFormat: String,
         val imageUnavailable: String,
         val locale: Locale,
+        /** „Weiter bei …“ vor dem Start eines Videos, Platzhalter `%1${'$'}s`. */
+        val resumeAtFormat: String = "",
     )
 
     fun build(
@@ -90,6 +92,7 @@ object ReaderHtmlBuilder {
         // Reihenfolge wie im iOS-Template (`buildReaderHTML` in ArticleReaderView.swift):
         // Titelbild einfügen → Titelbild-Entfernung bei ARD/ZDF/3sat/Arte → Aufmacher-Video →
         // YouTube-Karten.
+        val markerSrc = article.content?.let { ReaderMediaRewriter.parseMarker(it)?.src }
         val bodyHtml = ReaderMediaRewriter.rewriteYouTubeEmbeds(
             promoteHeroVideo(
                 stripHeroImageIfShownAsVideoCover(
@@ -101,7 +104,7 @@ object ReaderHtmlBuilder {
                 ),
                 article,
             ),
-        )
+        ) { videoId -> videoId in article.url || markerSrc?.contains(videoId) == true }
         val leadsWithHero = leadsWithHero(bodyHtml, article)
         val css = buildCss(appearance, isSystemDark, transparentBackground)
         val headerHtml = buildHeaderHtml(article, leadsWithHero, texts)
@@ -175,7 +178,8 @@ object ReaderHtmlBuilder {
      */
     /** Texte, die `READER_JS` zur Laufzeit braucht, als JSON (über [jsonForScript] sicher maskiert). */
     private fun i18nJson(texts: ReaderTexts): String =
-        "{\"imageUnavailable\":${jsonForScript(texts.imageUnavailable)}}"
+        "{\"imageUnavailable\":${jsonForScript(texts.imageUnavailable)}," +
+            "\"resumeAt\":${jsonForScript(texts.resumeAtFormat.replace("%1\$s", "{time}"))}}"
 
     private fun buildFooterHtml(article: Article): String {
         val parts = listOfNotNull(

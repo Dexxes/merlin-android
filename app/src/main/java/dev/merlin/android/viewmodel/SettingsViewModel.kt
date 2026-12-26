@@ -11,6 +11,7 @@ import dev.merlin.android.auth.loginErrorMessage
 import dev.merlin.android.data.ArticleCacheService
 import dev.merlin.android.data.HighlightCacheService
 import dev.merlin.android.data.ImageCacheService
+import dev.merlin.android.data.MediaPositionStore
 import dev.merlin.android.data.PdfCacheService
 import dev.merlin.android.data.PreferencesStore
 import dev.merlin.android.data.ReminderService
@@ -59,6 +60,7 @@ class SettingsViewModel @Inject constructor(
     private val pdfCacheService: PdfCacheService,
     private val highlightCacheService: HighlightCacheService,
     private val settingsSyncQueue: SettingsSyncQueue,
+    private val mediaPositionStore: MediaPositionStore,
     private val reminderService: ReminderService,
 ) : ViewModel() {
 
@@ -259,6 +261,7 @@ class SettingsViewModel @Inject constructor(
     fun clearCache() {
         viewModelScope.launch {
             preferencesStore.clearReadingPositions()
+            mediaPositionStore.clear()
             preferencesStore.clearCachedListMeta()
             articleCacheService.clear()
             imageCacheService.clear()

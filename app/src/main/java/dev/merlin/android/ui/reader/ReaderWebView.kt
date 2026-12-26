@@ -97,6 +97,13 @@ fun ReaderWebView(
     commentCounts: Map<Int, Int> = emptyMap(),
     onOpenComments: (Int, String) -> Unit = { _, _ -> },
     onCommentAnchor: (CommentAnchor) -> Unit = {},
+    // Wiedergabeposition des Artikel-Videos (Aufmacher-Video, YouTube).
+    savedMediaPosition: () -> Double = { 0.0 },
+    onMediaProgress: (Double, Double, Boolean) -> Unit = { _, _, _ -> },
+    onFlushMediaPosition: () -> Unit = {},
+    // Wiedergabestände der Player mitten im Text.
+    mediaPosition: (String) -> Double = { 0.0 },
+    onMediaPosition: (String, Double, Double, Boolean) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val webViewRef = remember { arrayOfNulls<ScrollRangeWebView>(1) }
@@ -138,6 +145,7 @@ fun ReaderWebView(
             readingTimeFormat = context.getString(R.string.android_articleList_readingTimeMinutes),
             imageUnavailable = context.getString(R.string.articleReader_imagePlaceholder_unavailable),
             locale = locale,
+            resumeAtFormat = context.getString(R.string.audioPlayer_resumeAt),
         )
     }
     val html = remember(article.id, appearance, isSystemDark, supportBox, supportBoxTexts, readerTexts, transparentBackground) {
@@ -196,6 +204,10 @@ fun ReaderWebView(
                         onSelectionChanged = onSelectionChanged,
                         onInfoPopover = onInfoPopover,
                         onPosterBottom = { onPosterBottomState.value(it) },
+                        savedMediaPosition = savedMediaPosition,
+                        onMediaProgress = onMediaProgress,
+                        mediaPosition = mediaPosition,
+                        onMediaPosition = onMediaPosition,
                         onOpenExternalLink = { url ->
                             // Kein Browser installiert / Intent nicht auflösbar: still ignorieren.
                             runCatching {
@@ -267,6 +279,7 @@ fun ReaderWebView(
     DisposableEffect(Unit) {
         onDispose {
             chromeClient.onHideCustomView()
+            onFlushMediaPosition()
             val webView = webViewRef[0] ?: return@onDispose
             // Quick-Close-Guard (siehe restoreAppliedRef oben): ohne angewendeten
             // Restore lieber gar nicht speichern – die bestehende Position bleibt gültig.

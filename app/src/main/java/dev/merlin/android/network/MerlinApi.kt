@@ -90,6 +90,10 @@ interface MerlinApi {
     @PUT("api/articles/{id}/file-name")
     suspend fun renameFile(@Path("id") id: Int, @Body body: RenameFileRequest): Article
 
+    /** Mit `media` nur an Server, die `inlineMediaPositions` liefern; ältere überschrieben sonst den Aufmacher-Stand. */
+    @PUT("api/articles/{id}/media-position")
+    suspend fun updateMediaPosition(@Path("id") id: Int, @Body body: UpdateMediaPositionRequest): MediaPositionResponse
+
     @PUT("api/articles/{id}/progress")
     suspend fun updateProgress(@Path("id") id: Int, @Body body: UpdateProgressRequest): ProgressResponse
 
@@ -370,6 +374,13 @@ data class ToggleArchiveResponse(val isArchived: Boolean, val archivedAt: String
 
 @Serializable
 data class UpdateProgressRequest(val progress: Float, val updatedAt: Long)
+
+@Serializable
+/** [media] ist die URL eines Players mitten im Text; ohne gilt der Stand dem Hauptmedium des Artikels. */
+data class UpdateMediaPositionRequest(val position: Double, val updatedAt: Long, val media: String? = null)
+
+@Serializable
+data class MediaPositionResponse(val mediaPosition: Double = 0.0, val mediaUpdatedAt: Long = 0L)
 
 @Serializable
 data class ProgressResponse(val scrollProgress: Float = 0f, val scrollUpdatedAt: Long = 0L)
