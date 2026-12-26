@@ -434,6 +434,7 @@
     <string name="onboarding_cardControls_body">"Top left: filter, reminders and settings (switch between list and card view and restart this tour there). Top right: search and add. At the bottom you switch between text, video, audio and files, pick the view and open your tags. The buttons hide while you scroll."</string>
     <string name="onboarding_cardControls_title">"Controls"</string>
     <string name="onboarding_crossPromo_body">"Save from the share menu on the go, in the browser on your computer and from emails in Thunderbird. Then keep reading on any device where you left off, with the same highlights and tags."</string>
+    <string name="onboarding_crossPromo_edge">"Edge: save pages and links"</string>
     <string name="onboarding_crossPromo_shareLink">"Share link"</string>
     <string name="onboarding_crossPromo_thunderbird">"Thunderbird: save links and entire emails"</string>
     <string name="onboarding_crossPromo_title">"Merlin is better together"</string>
