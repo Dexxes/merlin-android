@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - "Hide archived" as the first item of the gear menu while a tag is open. It
   replaces the eye button there, and the choice is remembered.
+- Card view shows two columns in landscape, on phones and tablets.
+- The full-screen image viewer shows the image caption and credit. Long captions
+  are shortened; tap to read them in full. Tap the image to hide the caption
+  and the page counter. Status and navigation bar are hidden while viewing.
+- Sites Merlin cannot read are reported as soon as you save them (share sheet and
+  "+"), and no article is created. Needs the matching merlin-nextcloud or
+  standalone server.
 - "Search on Genios" button on articles that are behind a paywall, for newspapers
   and magazines that public libraries offer through GENIOS, as on iOS and the web. It sits
   centred below the title image and appears
