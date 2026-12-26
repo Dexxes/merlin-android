@@ -142,6 +142,7 @@ fun ReaderWebView(
             readingTimeFormat = context.getString(R.string.android_articleList_readingTimeMinutes),
             imageUnavailable = context.getString(R.string.articleReader_imagePlaceholder_unavailable),
             locale = locale,
+            resumeAtFormat = context.getString(R.string.audioPlayer_resumeAt),
         )
     }
     val html = remember(article.id, appearance, isSystemDark, supportBox, supportBoxTexts, readerTexts, transparentBackground) {

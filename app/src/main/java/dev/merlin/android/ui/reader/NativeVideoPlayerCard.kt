@@ -202,7 +202,8 @@ fun NativeVideoPlayerCard(
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(10.dp)),
         ) {
-            AndroidView(
+            // Den Player gibt es erst nach dem Tipp aufs Play-Overlay.
+            if (!showCover) AndroidView(
                 factory = { PlayerView(it).apply { useController = true } },
                 // Nur EIN `PlayerView` darf den geteilten `player` gleichzeitig halten – sonst
                 // reißen sich Inline- und Vollbild-Ansicht bei jeder Recomposition gegenseitig die

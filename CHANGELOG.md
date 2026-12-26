@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Videos remember their playback position and resume there, synced across
   devices with the server (Merlin server 1.1.1 or newer), as on iOS and the
   web. This covers the ARD/ZDF/3sat/Arte player, the lead video of an article
-  and YouTube when the video is the article. The native player shows "Resume at
-  …" on its cover. "Save reading position" also controls this.
+  and YouTube when the video is the article. Every video, and audio with a cover,
+  now starts as cover plus play button, as on iOS; the player appears on tap
+  and "Resume at …" is shown below the button. "Save reading position" also controls this.
 - Reminders when saving: the share sheet has a "Remind me" row with quick
   choices (this evening, tomorrow, weekend, next week, own date and time). The
   reader's reminder sheet offers the same choices, and their times are set in

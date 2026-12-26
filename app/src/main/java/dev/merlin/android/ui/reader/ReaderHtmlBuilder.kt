@@ -72,6 +72,8 @@ object ReaderHtmlBuilder {
         val readingTimeFormat: String,
         val imageUnavailable: String,
         val locale: Locale,
+        /** „Weiter bei …“ vor dem Start eines Videos, Platzhalter `%1${'$'}s`. */
+        val resumeAtFormat: String = "",
     )
 
     fun build(
@@ -176,7 +178,8 @@ object ReaderHtmlBuilder {
      */
     /** Texte, die `READER_JS` zur Laufzeit braucht, als JSON (über [jsonForScript] sicher maskiert). */
     private fun i18nJson(texts: ReaderTexts): String =
-        "{\"imageUnavailable\":${jsonForScript(texts.imageUnavailable)}}"
+        "{\"imageUnavailable\":${jsonForScript(texts.imageUnavailable)}," +
+            "\"resumeAt\":${jsonForScript(texts.resumeAtFormat.replace("%1\$s", "{time}"))}}"
 
     private fun buildFooterHtml(article: Article): String {
         val parts = listOfNotNull(
