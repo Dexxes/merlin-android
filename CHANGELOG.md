@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - Card view shows two columns in landscape, on phones and tablets.
+- The full-screen image viewer shows the image caption and credit. Long captions
+  are shortened; tap to read them in full. Tap the image to hide the caption
+  and the page counter. Status and navigation bar are hidden while viewing.
 - Sites Merlin cannot read are reported as soon as you save them (share sheet and
   "+"), and no article is created. Needs the matching merlin-nextcloud or
   standalone server.
