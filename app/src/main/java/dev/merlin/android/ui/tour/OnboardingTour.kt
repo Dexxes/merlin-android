@@ -794,22 +794,22 @@ private fun DemoReaderMenu(
                 )
             }
             if (showShare) {
-                item(Icons.Filled.Share, stringResource(R.string.common_share))
+                item(Icons.Filled.Share, stringResource(R.string.articleReader_sideMenu_share))
                 item(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.articleReader_sideMenu_openInBrowser))
                 item(Icons.Filled.History, stringResource(R.string.articleReader_sideMenu_openViaArchive))
-                item(Icons.Filled.Link, stringResource(R.string.articleReader_sideMenu_copyLink))
-                item(Icons.Filled.Public, stringResource(R.string.android_shareLink_menu))
+                item(Icons.Filled.Link, stringResource(R.string.articleReader_topMenu_copyOriginalLink))
+                item(Icons.Filled.Public, stringResource(R.string.articleReader_topMenu_shareReadingView))
                 item(Icons.Filled.Flag, stringResource(R.string.articleReader_sideMenu_reportArticle), TourAnchor.DEMO_MENU_REPORT)
             } else {
-                item(Icons.Outlined.Star, stringResource(R.string.articleReader_sideMenu_addFavorite))
+                item(Icons.Outlined.Star, stringResource(R.string.articleReader_topMenu_favorite))
                 item(Icons.Filled.Search, stringResource(R.string.articleReader_sideMenu_find))
                 if (showComments) {
-                    item(Icons.AutoMirrored.Outlined.Comment, stringResource(R.string.articleReader_comments_title))
+                    item(Icons.AutoMirrored.Outlined.Comment, stringResource(R.string.articleReader_topMenu_showComments))
                 }
                 item(Icons.Filled.KeyboardDoubleArrowDown, stringResource(R.string.articleReader_handsFree_start))
                 item(Icons.Filled.Tag, stringResource(R.string.articleReader_sideMenu_editTags), TourAnchor.DEMO_MENU_TAGS)
                 item(Icons.Filled.NotificationAdd, stringResource(R.string.articleReader_sideMenu_setReminder), TourAnchor.DEMO_MENU_REMINDER)
-                item(Icons.Filled.FormatSize, stringResource(R.string.articleReader_sideMenu_appearance), TourAnchor.DEMO_MENU_APPEARANCE)
+                item(Icons.Filled.FormatSize, stringResource(R.string.articleReader_topMenu_appearance), TourAnchor.DEMO_MENU_APPEARANCE)
                 item(Icons.Filled.Delete, stringResource(R.string.common_delete))
             }
         }

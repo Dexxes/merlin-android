@@ -279,6 +279,7 @@ fun ArticleReaderScreen(
     var showAppearanceSheet by remember { mutableStateOf(false) }
     var showFileMetadata by remember { mutableStateOf(false) }
     val shareArticle = rememberArticleSharer()
+    val currentReminder by viewModel.currentReminder.collectAsState()
     val pdfFileMetadata = remember(article?.id, article?.content) {
         article?.takeIf { it.fileId != null && it.isPdf }?.content?.let(FileMetadataParser::parse)
     }
@@ -499,6 +500,7 @@ fun ArticleReaderScreen(
                 autoScroll.start()
             },
             onTags = { closeMenus(); viewModel.loadTags(); showTagsSheet = true },
+            hasReminder = currentReminder != null,
             onReminder = { closeMenus(); showReminderSheet = true },
             onAppearance = if (article?.isPdf != true) {
                 { closeMenus(); showAppearanceSheet = true }

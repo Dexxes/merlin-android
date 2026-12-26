@@ -182,13 +182,13 @@ internal fun ReaderShareMenuItems(
     onShareReadingView: () -> Unit,
     onReport: () -> Unit,
 ) {
-    MenuEntry(Icons.Filled.Share, stringResource(R.string.common_share), onClick = onShare)
+    MenuEntry(Icons.Filled.Share, stringResource(R.string.articleReader_sideMenu_share), onClick = onShare)
     MenuEntry(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.articleReader_sideMenu_openInBrowser), onClick = onOpenInBrowser)
     onOpenViaArchive?.let {
         MenuEntry(Icons.Filled.History, stringResource(R.string.articleReader_sideMenu_openViaArchive), onClick = it)
     }
-    MenuEntry(Icons.Filled.Link, stringResource(R.string.articleReader_sideMenu_copyLink), onClick = onCopyLink)
-    MenuEntry(Icons.Filled.Public, stringResource(R.string.android_shareLink_menu), onClick = onShareReadingView)
+    MenuEntry(Icons.Filled.Link, stringResource(R.string.articleReader_topMenu_copyOriginalLink), onClick = onCopyLink)
+    MenuEntry(Icons.Filled.Public, stringResource(R.string.articleReader_topMenu_shareReadingView), onClick = onShareReadingView)
     HorizontalDivider()
     MenuEntry(Icons.Filled.Flag, stringResource(R.string.articleReader_sideMenu_reportArticle), onClick = onReport)
 }
@@ -203,6 +203,7 @@ internal fun ReaderActionMenuItems(
     commentCount: Int,
     onHandsFree: () -> Unit,
     onTags: () -> Unit,
+    hasReminder: Boolean,
     onReminder: () -> Unit,
     onAppearance: (() -> Unit)?,
     metadataTitle: String?,
@@ -214,22 +215,26 @@ internal fun ReaderActionMenuItems(
 ) {
     MenuEntry(
         if (isFavorite) Icons.Filled.Star else Icons.Outlined.Star,
-        stringResource(if (isFavorite) R.string.articleReader_sideMenu_removeFavorite else R.string.articleReader_sideMenu_addFavorite),
+        stringResource(if (isFavorite) R.string.articleReader_sideMenu_removeFavorite else R.string.articleReader_topMenu_favorite),
         onClick = onToggleFavorite,
     )
     onFind?.let { MenuEntry(Icons.Filled.Search, stringResource(R.string.articleReader_sideMenu_find), onClick = it) }
     onComments?.let {
         val label = if (commentCount > 0) {
-            stringResource(R.string.articleReader_comments_countLabel, commentCount)
+            stringResource(R.string.articleReader_topMenu_showCommentsCount, commentCount)
         } else {
-            stringResource(R.string.articleReader_comments_title)
+            stringResource(R.string.articleReader_topMenu_showComments)
         }
         MenuEntry(Icons.AutoMirrored.Outlined.Comment, label, onClick = it)
     }
     MenuEntry(Icons.Filled.KeyboardDoubleArrowDown, stringResource(R.string.articleReader_handsFree_start), onClick = onHandsFree)
     MenuEntry(Icons.Filled.Tag, stringResource(R.string.articleReader_sideMenu_editTags), onClick = onTags)
-    MenuEntry(Icons.Filled.NotificationAdd, stringResource(R.string.articleReader_sideMenu_setReminder), onClick = onReminder)
-    onAppearance?.let { MenuEntry(Icons.Filled.FormatSize, stringResource(R.string.articleReader_sideMenu_appearance), onClick = it) }
+    MenuEntry(
+        Icons.Filled.NotificationAdd,
+        stringResource(if (hasReminder) R.string.articleReader_sideMenu_editReminder else R.string.articleReader_sideMenu_setReminder),
+        onClick = onReminder,
+    )
+    onAppearance?.let { MenuEntry(Icons.Filled.FormatSize, stringResource(R.string.articleReader_topMenu_appearance), onClick = it) }
     metadataTitle?.let {
         MenuEntry(Icons.Outlined.Info, it.ifEmpty { stringResource(R.string.android_articleReader_metadata) }, onClick = onMetadata)
     }
