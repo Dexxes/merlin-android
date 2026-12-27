@@ -69,7 +69,6 @@ class PreferencesStore @Inject constructor(
         val TOUR_DONE = booleanPreferencesKey("tour_done")
         val EXCLUDED_TAG_IDS = stringPreferencesKey("excluded_tag_ids")
         val EXPANDED_TAG_IDS = stringPreferencesKey("expanded_tag_ids")
-        val REPORT_BACKEND_URL = stringPreferencesKey("report_backend_url")
         val CACHE_RETENTION_DAYS = intPreferencesKey("cache_retention_days")
         val NEEDS_SETTINGS_SYNC = booleanPreferencesKey("needs_settings_sync")
         val CACHED_COUNTS = stringPreferencesKey("cached_article_counts")
@@ -386,9 +385,6 @@ class PreferencesStore @Inject constructor(
             prefs[Keys.SAVE_PROGRESS] = settings.saveProgress == "1" || settings.saveProgress == "true"
             prefs[Keys.RESUME_ON_OPEN] = settings.resumeOnOpen == "1" || settings.resumeOnOpen == "true"
             if (settings.accentColor.isNotEmpty()) prefs[Keys.ACCENT_PROGRESS_COLOR] = settings.accentColor
-            // Server gewinnt explizit auch hier: ein leerer Wert (URL gelöscht) muss
-            // den lokalen Cache überschreiben, sonst bliebe ein veralteter Wert stehen.
-            prefs[Keys.REPORT_BACKEND_URL] = settings.reportBackendUrl
             prefs.applyReminderTimes(settings)
         }
     }
@@ -410,10 +406,6 @@ class PreferencesStore @Inject constructor(
             saveProgress = if (prefs[Keys.SAVE_PROGRESS] ?: true) "1" else "0",
             resumeOnOpen = if (prefs[Keys.RESUME_ON_OPEN] ?: true) "1" else "0",
             accentColor = prefs[Keys.ACCENT_PROGRESS_COLOR] ?: "#FF3B30",
-            // Ohne diesen Cache würde hier immer der Settings()-Klassendefault ""
-            // gesendet (encodeDefaults = true in NetworkModule.kt) und so die vom
-            // Web-UI gesetzte reportBackendUrl bei jedem Sync serverseitig leeren.
-            reportBackendUrl = prefs[Keys.REPORT_BACKEND_URL] ?: "",
             reminderEveningTime = prefs.reminderTimes().evening,
             reminderMorningTime = prefs.reminderTimes().morning,
             reminderWeekendTime = prefs.reminderTimes().weekend,

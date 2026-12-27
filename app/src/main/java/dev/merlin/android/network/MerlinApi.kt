@@ -123,6 +123,10 @@ interface MerlinApi {
     @GET("api/tags")
     suspend fun listTags(): List<Tag>
 
+    /** Meldet einen fehlerhaft dargestellten Artikel. */
+    @POST("api/report-backend/report")
+    suspend fun reportArticle(@Body body: ReportArticleRequest): okhttp3.ResponseBody
+
     @POST("api/tags")
     suspend fun createTag(@Body body: CreateTagRequest): Tag
 
@@ -301,6 +305,9 @@ interface MerlinApi {
     suspend fun deleteSiteCredential(@Path("domain") domain: String): Response<Unit>
 }
 
+@Serializable
+data class ReportArticleRequest(val url: String, val comment: String)
+
 /**
  * Antwort von `GET api/articles/counts`: Zählungen je oberster Kategorie
  * (siehe `ArticleCounts`/`ArticleCountGroup` in merlin-featureset/merlin-api.yaml
@@ -463,12 +470,9 @@ data class Settings(
     val resumeOnOpen: String = "1",
     @Serializable(with = CoercingStringSerializer::class)
     val accentColor: String = "#FF3B30",
-    // Additiv: Backend-URL für die Report-Funktion (Äquivalent zu
-    // `settings["reportBackendUrl"]` im rohen Dictionary, das
-    // `ReportService.swift` aus `MerlinAPI.shared.getSettings()` liest).
-    // Default "" = nicht konfiguriert, siehe ReportService.kt.
+    // Nur lesend: "1", wenn Meldungen an die Merlin-Entwickler gehen.
     @Serializable(with = CoercingStringSerializer::class)
-    val reportBackendUrl: String = "",
+    val reportsForwarded: String = "0",
     // Uhrzeiten der Schnellauswahl für Erinnerungen; leer bei älteren Servern.
     @Serializable(with = CoercingStringSerializer::class)
     val reminderEveningTime: String = "",

@@ -393,7 +393,7 @@ class ArticlesViewModel @Inject constructor(
         // Server-Settings einmal pro App-Start ziehen ("Server gewinnt"), analog zum
         // `.task`-Block in iOS' `MerlinApp.swift`. Vorher wurde auf Android nirgends
         // `PreferencesStore.loadFromServer()` aufgerufen – Settings (u.a. Akzentfarbe,
-        // reportBackendUrl) liefen nur lokal→Server, nie Server→lokal.
+        // Uhrzeiten) liefen nur lokal→Server, nie Server→lokal.
         // Lokale Defaults zuerst lesen und erst DANN laden – iOS initialisiert `selectedFilter` &
         // Co. synchron aus dem lokalen Cache, bevor `ArticleListView` lädt. Vorher lief `load()`
         // hier parallel zum DataStore-Lesen und damit immer mit `ArticleFilter.DEFAULT` statt mit

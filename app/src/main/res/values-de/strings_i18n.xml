@@ -51,7 +51,7 @@
     <string name="android_highlights_error_updateFailed">"Die Markierung konnte nicht geändert werden."</string>
     <string name="android_localeTag">"de"</string>
     <string name="android_login_error_failed">"Login fehlgeschlagen"</string>
-    <string name="android_login_error_invalidServerUrl">"Ungültige Server-Adresse"</string>
+    <string name="android_login_error_invalidServerUrl">"Ungültige Server-URL"</string>
     <string name="android_login_error_timeout">"Zeitüberschreitung bei der Anmeldung. Bitte versuche es erneut."</string>
     <string name="android_onboarding_navigationMenu_body">"Im Dock unten wechselst du zwischen Text, Video, Audio und Dateien, wählst die Ansicht und öffnest deine Tags. Oben findest du Filter, Erinnerungen, Einstellungen und die Suche."</string>
     <string name="android_onboarding_readerMenu_body">"Unter „…“ im Dock: favorisieren, im Artikel suchen, freihändig lesen, Tags bearbeiten, Erinnerungen setzen und mehr. Daneben liegen Zurück, Archivieren und Teilen."</string>
@@ -535,9 +535,8 @@
     <string name="report_articleLabel">"Artikel"</string>
     <string name="report_commentLabel">"Kommentar (optional)"</string>
     <string name="report_commentPlaceholder">"Was stimmt nicht?"</string>
-    <string name="report_error_backendNotConfigured">"Kein Report-Backend konfiguriert. Bitte die URL unter Einstellungen → Reporting hinterlegen."</string>
-    <string name="report_error_backendURLInvalid">"Ungültige Backend-URL: %1$s"</string>
     <string name="report_error_serverRejected">"Der Server hat die Meldung abgelehnt."</string>
+    <string name="report_forwardNotice">"Deine Meldung ist anonym. URL und Kommentar gehen an die Merlin-Entwickler."</string>
     <string name="report_submitButton">"Melden"</string>
     <string name="report_successMessage">"Danke – Artikel wurde gemeldet."</string>
     <string name="report_title">"Artikel melden"</string>
@@ -619,7 +618,7 @@
     <string name="share_result_errorAppNotFound">"Merlin-App auf diesem Server nicht gefunden."</string>
     <string name="share_result_errorAuthFailed">"Authentifizierung fehlgeschlagen.\nÜberprüfe deine Zugangsdaten in der Merlin-App."</string>
     <string name="share_result_errorEncode">"Die Anfrage konnte nicht erstellt werden."</string>
-    <string name="share_result_errorInvalidUrl">"Ungültige Nextcloud-Adresse."</string>
+    <string name="share_result_errorInvalidUrl">"Ungültige Nextcloud-URL."</string>
     <string name="share_result_errorNetwork">"Netzwerkfehler: %1$s"</string>
     <string name="share_result_errorNoResponse">"Keine Antwort vom Server."</string>
     <string name="share_result_errorNoUrl">"Keine URL im geteilten Inhalt gefunden."</string>
