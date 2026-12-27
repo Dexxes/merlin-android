@@ -1,0 +1,14 @@
+Merlin ist eine Leselisten-App für deinen eigenen Server. Du verbindest sie mit deiner Nextcloud, auf der die Merlin-App läuft, oder mit einem eigenständigen selbstgehosteten Merlin-Server. Deine Artikel liegen dort und nirgends sonst.
+
+• Artikel aus jeder App über das Teilen-Menü speichern, mit Tags
+• Lesen ohne Ablenkung: Schrift, Größe, Zeilenabstand, Hell, Dunkel und Sepia
+• Markierungen und Kommentare im Text, mit anderen teilbar
+• Offline lesen: Artikel, Bilder und Markierungen liegen auf dem Gerät, Änderungen werden nachgereicht, sobald du wieder online bist
+• Artikel und Lesepositionen wird zwischen deinen Geräten abgeglichen
+• Erinnerungen an Artikel
+• Artikel vorlesen lassen
+• PDFs lesen und Dateien in deiner Nextcloud ablegen
+• Audios und Videos im Artikel abspielen
+• Plugins für Firefox, Thunderbird, Chromium verfügbar
+
+Keine Werbung, kein Tracking. Du brauchst eine Nextcloud mit der Merlin-App oder einen Merlin-Server.

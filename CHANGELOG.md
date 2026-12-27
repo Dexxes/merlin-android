@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Preparation for F-Droid: reproducible release builds, a GitHub Actions workflow
+  that publishes the signed APK for `v*` tags, store metadata under `fastlane/`,
+  and the AGPL `LICENSE` file (see `FDROID.md`).
 - Read aloud: a download button in the player saves the audio for offline
   listening. The first download asks how long to keep it (until archived, 7 days
   or a custom number of days); it can be changed in the settings. Archiving or

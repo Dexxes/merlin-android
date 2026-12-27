@@ -1,0 +1,44 @@
+# Baut beim Push eines Tags "v<versionName>" die signierte Release-APK und hängt sie an das
+# GitHub-Release. F-Droid baut denselben Tag selbst und übernimmt diese APK nur, wenn beide bis auf
+# die Signatur übereinstimmen (siehe FDROID.md).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    # Fest statt "latest", damit sich die Build-Umgebung nicht unbemerkt ändert.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Signierte APK bauen
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MERLIN_KEYSTORE_BASE64 }}
+          MERLIN_KEYSTORE_PASSWORD: ${{ secrets.MERLIN_KEYSTORE_PASSWORD }}
+          MERLIN_KEY_ALIAS: ${{ secrets.MERLIN_KEY_ALIAS }}
+          MERLIN_KEY_PASSWORD: ${{ secrets.MERLIN_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret MERLIN_KEYSTORE_BASE64 fehlt (siehe FDROID.md)."; exit 1
+          fi
+          export MERLIN_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$MERLIN_KEYSTORE_FILE"
+          # JDK 21 wie auf dem F-Droid-Buildserver
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --no-daemon assembleRelease
+
+      - name: APK ans Release hängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="merlin-${GITHUB_REF_NAME#v}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          "$ANDROID_HOME"/build-tools/36.0.0/apksigner verify --print-certs "$apk"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" "$apk" --clobber
