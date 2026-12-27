@@ -48,7 +48,7 @@ fun ReportArticleSheet(
 ) {
     val isSending by viewModel.reportSending.collectAsState()
     val feedback by viewModel.reportFeedback.collectAsState()
-    val isPublic by viewModel.reportPublic.collectAsState()
+    val isForwarded by viewModel.reportForwarded.collectAsState()
     val sheetState = rememberModalBottomSheetState()
 
     LaunchedEffect(Unit) { viewModel.loadReportNotice() }
@@ -94,9 +94,9 @@ fun ReportArticleSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (isPublic == true) {
+            if (isForwarded == true) {
                 Text(
-                    stringResource(R.string.report_publicNotice),
+                    stringResource(R.string.report_forwardNotice),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 12.dp),
                 )
@@ -124,7 +124,7 @@ fun ReportArticleSheet(
                 when {
                     isSending -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     feedback != null -> Button(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
-                    else -> Button(onClick = { viewModel.sendReport(comment) }, enabled = isPublic != null) { Text(stringResource(R.string.report_submitButton)) }
+                    else -> Button(onClick = { viewModel.sendReport(comment) }, enabled = isForwarded != null) { Text(stringResource(R.string.report_submitButton)) }
                 }
             }
         }

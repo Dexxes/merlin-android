@@ -470,9 +470,9 @@ data class Settings(
     val resumeOnOpen: String = "1",
     @Serializable(with = CoercingStringSerializer::class)
     val accentColor: String = "#FF3B30",
-    // Nur lesend: "1", wenn Meldungen öffentlich auf GitHub stehen.
+    // Nur lesend: "1", wenn Meldungen an die Merlin-Entwickler gehen.
     @Serializable(with = CoercingStringSerializer::class)
-    val reportsPublic: String = "0",
+    val reportsForwarded: String = "0",
     // Uhrzeiten der Schnellauswahl für Erinnerungen; leer bei älteren Servern.
     @Serializable(with = CoercingStringSerializer::class)
     val reminderEveningTime: String = "",

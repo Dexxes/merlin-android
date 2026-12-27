@@ -10,7 +10,7 @@ import retrofit2.HttpException
 /**
  * Äquivalent zu `ReportService.swift`: Meldungen zu fehlerhaft dargestellten
  * Artikeln. Sie gehen an den eigenen Merlin-Server, der sie speichert oder als
- * GitHub-Issue anlegt. Meldungen sind anonym.
+ * an die Merlin-Entwickler weiterleitet. Meldungen sind anonym.
  */
 @Singleton
 class ReportService @Inject constructor(
@@ -26,11 +26,11 @@ class ReportService @Inject constructor(
     }
 
     /**
-     * Ob Meldungen öffentlich auf GitHub stehen (Hinweis im Melde-Sheet). Lässt
+     * Ob Meldungen an die Merlin-Entwickler gehen (Hinweis im Melde-Sheet). Lässt
      * sich das nicht klären, zeigt das Sheet den Hinweis vorsichtshalber.
      */
-    suspend fun isPublic(): Boolean =
-        runCatching { api.getSettings().reportsPublic == "1" }.getOrDefault(true)
+    suspend fun isForwarded(): Boolean =
+        runCatching { api.getSettings().reportsForwarded == "1" }.getOrDefault(true)
 
     // MARK: – Errors
 

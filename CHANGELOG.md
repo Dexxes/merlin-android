@@ -14,8 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - Reports go to your own Merlin server instead of an external report backend.
-  They are anonymous; the report sheet says so when reports are filed as public
-  GitHub issues. Needs the matching merlin-nextcloud or standalone server.
+  They are anonymous; by default the server passes them on to the Merlin
+  developers, and the report sheet says so. Needs the matching merlin-nextcloud or standalone server.
 - No more side menus, as on iOS: the article list has floating buttons at the top
   (tag filter, reminders, settings, search, add) and a floating dock at the bottom
   (text, video, audio, files, view menu, tags). The reader has a floating dock with

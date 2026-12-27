@@ -476,13 +476,13 @@ class ArticleReaderViewModel @Inject constructor(
 
     /** Meldet den aktuellen Artikel mit optionalem [comment] ans merlin-reports-Backend. */
     /** Ob das Melde-Sheet auf öffentliche Meldungen hinweist; null = noch unbekannt. */
-    private val _reportPublic = MutableStateFlow<Boolean?>(null)
-    val reportPublic: StateFlow<Boolean?> = _reportPublic.asStateFlow()
+    private val _reportForwarded = MutableStateFlow<Boolean?>(null)
+    val reportForwarded: StateFlow<Boolean?> = _reportForwarded.asStateFlow()
 
     fun loadReportNotice() {
         viewModelScope.launch {
-            _reportPublic.value = null
-            _reportPublic.value = reportService.isPublic()
+            _reportForwarded.value = null
+            _reportForwarded.value = reportService.isForwarded()
         }
     }
 
