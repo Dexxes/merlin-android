@@ -97,6 +97,9 @@ class ArticlesViewModel @Inject constructor(
     private val settingsSyncQueue: SettingsSyncQueue,
 ) : ViewModel() {
 
+    /** Auf dem Gerät gespeicherte Vorlese-Audios (Zeichen in Karte und Liste). */
+    val offlineAudio = offlineAudioStore.state
+
     /**
      * Dateien-Tab und verschachtelte Tags (Verschieben, Unter-Tags anlegen) gibt es nur mit
      * merlin-nextcloud – der Standalone-Server kennt weder Datei-Einträge noch `parentId`.

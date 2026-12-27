@@ -682,6 +682,7 @@
         <item quantity="other">"%1$d days"</item>
     </plurals>
     <string name="tts_offline_download">"Download for offline listening"</string>
+    <string name="tts_offline_downloaded">"Audio downloaded"</string>
     <string name="tts_offline_downloading">"Downloading audio"</string>
     <string name="tts_offline_failed">"Download failed: %1$s"</string>
     <string name="tts_offline_remove">"Remove offline audio"</string>

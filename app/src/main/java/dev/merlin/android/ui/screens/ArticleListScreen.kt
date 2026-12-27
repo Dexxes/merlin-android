@@ -123,6 +123,7 @@ fun ArticleListScreen(
     viewModel: ArticlesViewModel = hiltViewModel(),
 ) {
     val articles by viewModel.filteredArticles.collectAsState()
+    val offlineAudio by viewModel.offlineAudio.collectAsState()
     val allLoaded by viewModel.articles.collectAsState()
     val slideInIds by viewModel.slideInIds.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
@@ -380,6 +381,7 @@ fun ArticleListScreen(
                                                 showArchiveAction = !isArchiveView,
                                                 showArchivedState = !isArchiveView,
                                                 accentColorHex = accentColorHex,
+                                                audioStored = article.id in offlineAudio.stored,
                                             )
                                         } else {
                                             Column(
@@ -401,6 +403,7 @@ fun ArticleListScreen(
                                                     showArchiveAction = !isArchiveView,
                                                     showArchivedState = !isArchiveView,
                                                     accentColorHex = accentColorHex,
+                                                    audioStored = article.id in offlineAudio.stored,
                                                 )
                                                 HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
                                             }

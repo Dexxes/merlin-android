@@ -682,6 +682,7 @@
         <item quantity="other">"%1$d Tage"</item>
     </plurals>
     <string name="tts_offline_download">"Zum Offline-Hören laden"</string>
+    <string name="tts_offline_downloaded">"Audio heruntergeladen"</string>
     <string name="tts_offline_downloading">"Audio wird geladen"</string>
     <string name="tts_offline_failed">"Download fehlgeschlagen: %1$s"</string>
     <string name="tts_offline_remove">"Offline-Audio entfernen"</string>

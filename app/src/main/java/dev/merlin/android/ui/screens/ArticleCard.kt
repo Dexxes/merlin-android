@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,6 +59,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -108,6 +113,8 @@ fun ArticleRow(
     accentColorHex: String = "#FF3B30",
     /** „Umbenennen…“ im Kontextmenü, nur bei Datei-Einträgen (`fileId` gesetzt). */
     onRename: (() -> Unit)? = null,
+    /** Das Vorlese-Audio liegt auf dem Gerät. */
+    audioStored: Boolean = false,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val shareArticle = rememberArticleSharer()
@@ -158,6 +165,10 @@ fun ArticleRow(
                             Spacer(Modifier.width(6.dp))
                             Icon(Icons.Filled.Star, contentDescription = stringResource(R.string.articleActions_favoriteAdd), tint = FavoriteYellow, modifier = Modifier.size(12.dp))
                         }
+                        if (audioStored) {
+                            Spacer(Modifier.width(6.dp))
+                            OfflineAudioMark()
+                        }
                         if (isMarkedArchived) {
                             Spacer(Modifier.width(6.dp))
                             Icon(
@@ -206,6 +217,34 @@ fun ArticleRow(
     }
 }
 
+/** Kopfhörer mit nach außen versetzter Pfeil-Plakette: Audio liegt auf dem Gerät. */
+@Composable
+private fun OfflineAudioMark() {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val description = stringResource(R.string.tts_offline_downloaded)
+    Box(
+        modifier = Modifier
+            .size(width = 18.dp, height = 17.dp)
+            .semantics { contentDescription = description },
+    ) {
+        Icon(Icons.Outlined.Headphones, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(9.dp)
+                .background(color, CircleShape),
+        ) {
+            Icon(
+                Icons.Filled.ArrowDownward,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.size(7.dp),
+            )
+        }
+    }
+}
+
 /**
  * Äquivalent zu `ArticleCardView.swift` (iOS-Kartenansicht): 16:9-Hero-Bild mit
  * Lesefortschrittsbalken und „Archiviert“-Plakette, darunter Titel, Meta und Tags. Wie auf
@@ -229,6 +268,8 @@ fun ArticleGridCard(
     accentColorHex: String = "#FF3B30",
     /** „Umbenennen…“ im Kontextmenü, nur bei Datei-Einträgen (`fileId` gesetzt). */
     onRename: (() -> Unit)? = null,
+    /** Das Vorlese-Audio liegt auf dem Gerät. */
+    audioStored: Boolean = false,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val isMarkedArchived = showArchivedState && article.isArchived
@@ -290,6 +331,10 @@ fun ArticleGridCard(
                     if (article.isFavorite) {
                         Spacer(Modifier.width(4.dp))
                         Icon(Icons.Filled.Star, contentDescription = stringResource(R.string.articleActions_favoriteAdd), tint = FavoriteYellow, modifier = Modifier.size(12.dp))
+                    }
+                    if (audioStored) {
+                        Spacer(Modifier.width(4.dp))
+                        OfflineAudioMark()
                     }
                 }
                 if (article.tags.isNotEmpty()) {
