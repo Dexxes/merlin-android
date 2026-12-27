@@ -1,5 +1,11 @@
 package dev.merlin.android.ui.screens
 
+import dev.merlin.android.ui.components.AudioRetentionDialog
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.DropdownMenuItem
@@ -95,6 +101,8 @@ fun SettingsScreen(
     val resumeOnOpen by viewModel.preferencesStore.resumeOnOpen.collectAsState(initial = true)
     val prefetchWifiOnly by viewModel.preferencesStore.prefetchImagesOnWifiOnly.collectAsState(initial = true)
     val cacheRetentionDays by viewModel.preferencesStore.cacheRetentionDays.collectAsState(initial = 30)
+    val offlineAudioDays by viewModel.preferencesStore.offlineAudioDays.collectAsState(initial = null)
+    var askOfflineAudioDays by remember { mutableStateOf(false) }
     val developerMode by viewModel.preferencesStore.developerMode.collectAsState(initial = false)
 
     val reminderTimes by viewModel.preferencesStore.reminderTimes.collectAsState(initial = ReminderTimes())
@@ -319,6 +327,29 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
+            // MARK: – Offline-Audio (erst sichtbar, nachdem beim ersten Download gewählt wurde)
+            offlineAudioDays?.let { days ->
+                SectionHeader(stringResource(R.string.settings_offlineAudio_sectionHeader))
+                Text(stringResource(R.string.settings_offlineAudio_retentionLabel))
+                OfflineAudioChoice(stringResource(R.string.tts_offline_untilArchived), days == 0) {
+                    viewModel.setOfflineAudioDays(0)
+                }
+                OfflineAudioChoice(pluralStringResource(R.plurals.tts_offline_days, 7, 7), days == 7) {
+                    viewModel.setOfflineAudioDays(7)
+                }
+                val custom = days != 0 && days != 7
+                OfflineAudioChoice(
+                    if (custom) {
+                        pluralStringResource(R.plurals.tts_offline_days, days, days)
+                    } else {
+                        stringResource(R.string.tts_offline_custom)
+                    },
+                    custom,
+                ) { askOfflineAudioDays = true }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            }
+
             // MARK: – Cache
             SectionHeader(stringResource(R.string.settings_cache_sectionHeader))
             SettingsToggleRow(
@@ -394,6 +425,17 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (askOfflineAudioDays) {
+        AudioRetentionDialog(
+            customOnly = true,
+            onChoose = {
+                askOfflineAudioDays = false
+                viewModel.setOfflineAudioDays(it)
+            },
+            onDismiss = { askOfflineAudioDays = false },
+        )
     }
 
     if (showLogoutConfirm) {
@@ -489,4 +531,15 @@ fun ProgressEdge.labelRes(): Int = when (this) {
     ProgressEdge.TOP -> R.string.android_progressEdge_top
     ProgressEdge.BOTTOM -> R.string.android_progressEdge_bottom
     ProgressEdge.OFF -> R.string.android_progressEdge_off
+}
+
+@Composable
+private fun OfflineAudioChoice(label: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(vertical = 8.dp))
+        Text(label, modifier = Modifier.padding(start = 8.dp))
+    }
 }

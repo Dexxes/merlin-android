@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 data class TtsState(
     val articleId: Int? = null,
     val title: String = "",
+    /** Sprache der Wiedergabe, für den Download derselben Fassung. */
+    val lang: String = "de",
     val isLoading: Boolean = false,
     val isPaused: Boolean = false,
     val elapsedMs: Long = 0,

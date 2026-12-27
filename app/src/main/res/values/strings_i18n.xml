@@ -570,6 +570,8 @@
     <string name="settings_cache_wifiOnlyToggle">"Prefetch images on Wi-Fi only"</string>
     <string name="settings_developer_modeToggle">"Developer Mode"</string>
     <string name="settings_developer_sectionHeader">"Developer"</string>
+    <string name="settings_offlineAudio_retentionLabel">"Keep audio"</string>
+    <string name="settings_offlineAudio_sectionHeader">"Offline audio"</string>
     <string name="settings_paywall_footer">"Manage login credentials for paywalled sites so Merlin can fetch the full article content."</string>
     <string name="settings_paywall_rowTitle">"Site Credentials"</string>
     <string name="settings_preferences_defaultViewLabel">"Default view"</string>
@@ -670,6 +672,21 @@
     <string name="tts_error_notConfigured">"No server connected. Please log in first."</string>
     <string name="tts_error_server">"Server error: HTTP %1$d"</string>
     <string name="tts_error_tempFile">"Could not open the temporary file."</string>
+    <string name="tts_offline_askMessage">"Applies to all downloads on this device. Archiving always deletes the audio."</string>
+    <string name="tts_offline_askTitle">"How long should the audio be kept?"</string>
+    <string name="tts_offline_custom">"Custom number of days"</string>
+    <string name="tts_offline_customTitle">"Number of days"</string>
+    <plurals name="tts_offline_days">
+        <item quantity="one">"%1$d day"</item>
+        <item quantity="other">"%1$d days"</item>
+    </plurals>
+    <string name="tts_offline_download">"Download for offline listening"</string>
+    <string name="tts_offline_downloaded">"Audio downloaded"</string>
+    <string name="tts_offline_downloading">"Downloading audio"</string>
+    <string name="tts_offline_failed">"Download failed: %1$s"</string>
+    <string name="tts_offline_remove">"Remove offline audio"</string>
+    <string name="tts_offline_unsupported">"The server does not support audio downloads yet."</string>
+    <string name="tts_offline_untilArchived">"Until archived"</string>
     <string name="tts_step_generatingAudio">"Generating audio …"</string>
     <string name="tts_step_preparingText">"Preparing text …"</string>
     <string name="tts_step_sendingText">"Sending text to the voice model …"</string>

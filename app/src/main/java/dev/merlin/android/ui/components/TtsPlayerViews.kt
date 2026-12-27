@@ -3,6 +3,7 @@ package dev.merlin.android.ui.components
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +14,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
@@ -30,10 +33,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.merlin.android.R
 import dev.merlin.android.tts.TtsState
+
+/** Stand des Download-Symbols im Vorlese-Player. */
+internal enum class AudioDownload { NONE, LOADING, STORED }
 
 /**
  * Vorlese-Player des Readers (iOS: `piperSpeechPanel`): flache Kapsel in der Akzentfarbe am
@@ -48,6 +57,9 @@ internal fun TtsPanel(
     onTogglePlayPause: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    download: AudioDownload? = null,
+    downloadProgress: Int? = null,
+    onDownloadClick: () -> Unit = {},
 ) {
     Surface(
         shape = CircleShape,
@@ -106,11 +118,51 @@ internal fun TtsPanel(
                         modifier = Modifier.weight(1f),
                     )
                     state.totalMs?.let { Text(formatTime(it), style = MaterialTheme.typography.labelSmall) }
+                    when (download) {
+                        null -> Unit
+                        AudioDownload.LOADING -> DownloadProgress(downloadProgress, onAccentColor)
+                        AudioDownload.NONE, AudioDownload.STORED -> IconButton(onClick = onDownloadClick) {
+                            val stored = download == AudioDownload.STORED
+                            Icon(
+                                if (stored) Icons.Filled.CheckCircle else Icons.Filled.Download,
+                                contentDescription = stringResource(
+                                    if (stored) R.string.tts_offline_remove else R.string.tts_offline_download,
+                                ),
+                            )
+                        }
+                    }
                 }
             }
             IconButton(onClick = onStop) {
                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.articleReader_sideMenu_stopReadAloud))
             }
+        }
+    }
+}
+
+/** Ring mit Prozentzahl; ohne Zahl (noch keine Daten) dreht er nur. */
+@Composable
+private fun DownloadProgress(percent: Int?, color: Color) {
+    val description = stringResource(R.string.tts_offline_downloading)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .size(28.dp)
+            .semantics(mergeDescendants = true) { contentDescription = description },
+    ) {
+        val modifier = Modifier.matchParentSize()
+        if (percent == null) {
+            CircularProgressIndicator(color = color, strokeWidth = 2.dp, modifier = modifier)
+        } else {
+            CircularProgressIndicator(
+                progress = { percent / 100f },
+                color = color,
+                trackColor = color.copy(alpha = 0.3f),
+                strokeWidth = 2.dp,
+                modifier = modifier,
+            )
+            Text("$percent", color = color, fontSize = 10.sp)
         }
     }
 }

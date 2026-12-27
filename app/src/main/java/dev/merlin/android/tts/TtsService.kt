@@ -16,6 +16,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp3.Mp3Extractor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
@@ -98,7 +99,11 @@ class TtsService : MediaSessionService() {
         super.onCreate()
         // Zwischen zwei Sätzen kann der Server länger rechnen als die 10 s Standard-Timeout.
         val client = okHttpClient.newBuilder().readTimeout(2, TimeUnit.MINUTES).build()
-        val dataSource = OkHttpDataSource.Factory(client).setTransferListener(transferListener)
+        // DefaultDataSource spielt heruntergeladene Dateien, alles andere geht über OkHttp.
+        val dataSource = DefaultDataSource.Factory(
+            this,
+            OkHttpDataSource.Factory(client).setTransferListener(transferListener),
+        )
         // Der Stream lässt sich nicht fortsetzen: ein neuer Versuch spräche den Artikel erneut.
         val noRetry = object : DefaultLoadErrorHandlingPolicy() {
             override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long = C.TIME_UNSET

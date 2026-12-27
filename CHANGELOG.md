@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Read aloud: a download button in the player saves the audio for offline
+  listening. The first download asks how long to keep it (until archived, 7 days
+  or a custom number of days); it can be changed in the settings. Archiving or
+  deleting an article always removes its audio.
+  The download shows its progress in percent. Cards and list rows mark
+  articles whose audio is on the device.
 - "Read from here": select a word (or tap a highlight) in an article and tap the
   new button next to "Quote card" to have it read aloud from there. Needs a server
   with the matching merlin-nextcloud change; older servers start at the beginning.

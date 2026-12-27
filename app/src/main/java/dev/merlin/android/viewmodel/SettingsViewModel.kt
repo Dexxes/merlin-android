@@ -56,6 +56,7 @@ class SettingsViewModel @Inject constructor(
     private val credentialsStore: CredentialsStore,
     private val api: MerlinApi,
     private val geniosLibraryStore: GeniosLibraryStore,
+    private val offlineAudioStore: dev.merlin.android.tts.OfflineAudioStore,
     private val loginFlowService: LoginFlowService,
     private val articleCacheService: ArticleCacheService,
     private val imageCacheService: ImageCacheService,
@@ -169,11 +170,16 @@ class SettingsViewModel @Inject constructor(
      * auch die Browser-Session der Login-WebView gelöscht, damit beim nächsten Login
      * ein anderer Nextcloud-Nutzer gewählt werden kann.
      */
+    fun setOfflineAudioDays(days: Int) {
+        viewModelScope.launch { preferencesStore.setOfflineAudioDays(days) }
+    }
+
     fun logout() {
         cancelLogin()
         clearLoginWebSession()
         credentialsStore.clearCredentials()
         geniosLibraryStore.clear()
+        offlineAudioStore.clear()
         viewModelScope.launch {
             preferencesStore.clearCachedListMeta()
             reminderService.removeAll()
