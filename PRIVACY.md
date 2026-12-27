@@ -19,7 +19,7 @@ Für die Daten auf deinem Server ist verantwortlich, wer den Server betreibt, al
 
 ### Auf deinem Gerät
 
-- **Zugangsdaten:** Server-Adresse, Benutzername und App-Passwort werden verschlüsselt gespeichert (EncryptedSharedPreferences, Schlüssel im Android-Keystore).
+- **Zugangsdaten:** Server-URL, Benutzername und App-Passwort werden verschlüsselt gespeichert (EncryptedSharedPreferences, Schlüssel im Android-Keystore).
 - **Zwischenspeicher:** Artikel, Bilder, Markierungen und Lesepositionen werden gespeichert, damit die App auch offline funktioniert. Dazu kommen Änderungen, die noch nicht an den Server übertragen wurden.
 - **Einstellungen und Erinnerungen:** Erinnerungen werden als lokale Wecker bzw. Mitteilungen auf dem Gerät geplant und nach einem Neustart wiederhergestellt. Es gibt keine Push-Mitteilungen über einen Server.
 
@@ -47,8 +47,8 @@ Einige Funktionen laden Inhalte direkt von anderen Anbietern. Diese sehen dabei 
 - **Bilder in Artikeln:** Sie werden von den Websites geladen, aus denen die Artikel stammen.
 - **YouTube-Videos:** Das Vorschaubild kommt von `i.ytimg.com`, das Video selbst wird erst geladen, wenn du es antippst, und läuft dann über `youtube-nocookie.com`. Dabei gilt die Datenschutzerklärung von Google.
 - **Videos aus Mediatheken und in Artikeln:** Videos von ARD, ZDF, 3sat und Arte sowie Videos im Artikeltext werden direkt von den Servern der Anbieter gestreamt, sobald du sie abspielst.
-- **Melden von Artikeln:** Wenn du einen Artikel meldest, gehen Adresse und Kommentar an deinen Server. Die Meldung ist anonym. In der Voreinstellung leitet der Server beides ohne Angaben zu dir, aber mit einer zufälligen Kennung des Servers an die Merlin-Entwickler weiter (merlin.dexxes.de); der Melde-Dialog weist darauf hin. Der Administrator kann Meldungen stattdessen selbst bearbeiten. Name und Konto werden nicht übertragen. Auf merlin.dexxes.de werden Adresse, Kommentar und Kennung gespeichert, bis die Entwickler die Meldung löschen; die IP-Adresse deines Servers wird dort kurzzeitig festgehalten, um die Zahl der Meldungen zu begrenzen.
-- **Anmeldung und Links:** Die Anmeldeseite deines Servers, angeklickte Links und „Über archive.ph öffnen“ öffnen sich im Browser bzw. auf der jeweiligen Website. Bei „Über archive.ph öffnen“ erhält archive.ph die Adresse des Artikels.
+- **Melden von Artikeln:** Wenn du einen Artikel meldest, gehen URL und Kommentar an deinen Server. Die Meldung ist anonym. In der Voreinstellung leitet der Server beides ohne Angaben zu dir, aber mit einer zufälligen Kennung des Servers an die Merlin-Entwickler weiter (merlin.dexxes.de); der Melde-Dialog weist darauf hin. Der Administrator kann Meldungen stattdessen selbst bearbeiten. Name und Konto werden nicht übertragen. Auf merlin.dexxes.de werden URL, Kommentar und Kennung gespeichert, bis die Entwickler die Meldung löschen; die IP-Adresse deines Servers wird dort kurzzeitig festgehalten, um die Zahl der Meldungen zu begrenzen.
+- **Anmeldung und Links:** Die Anmeldeseite deines Servers, angeklickte Links und „Über archive.ph öffnen“ öffnen sich im Browser bzw. auf der jeweiligen Website. Bei „Über archive.ph öffnen“ erhält archive.ph die URL des Artikels.
 
 ## Was die App nicht tut
 
