@@ -475,6 +475,17 @@ class ArticleReaderViewModel @Inject constructor(
     // MARK: – Report: Aktion (Äquivalent zum `onSend`-Closure in ArticleReaderView.swift)
 
     /** Meldet den aktuellen Artikel mit optionalem [comment] ans merlin-reports-Backend. */
+    /** Ob das Melde-Sheet auf öffentliche Meldungen hinweist; null = noch unbekannt. */
+    private val _reportPublic = MutableStateFlow<Boolean?>(null)
+    val reportPublic: StateFlow<Boolean?> = _reportPublic.asStateFlow()
+
+    fun loadReportNotice() {
+        viewModelScope.launch {
+            _reportPublic.value = null
+            _reportPublic.value = reportService.isPublic()
+        }
+    }
+
     fun sendReport(comment: String) {
         val current = _article.value ?: return
         viewModelScope.launch {

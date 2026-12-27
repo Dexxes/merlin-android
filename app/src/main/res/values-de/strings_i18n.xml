@@ -535,9 +535,8 @@
     <string name="report_articleLabel">"Artikel"</string>
     <string name="report_commentLabel">"Kommentar (optional)"</string>
     <string name="report_commentPlaceholder">"Was stimmt nicht?"</string>
-    <string name="report_error_backendNotConfigured">"Kein Report-Backend konfiguriert. Bitte die URL unter Einstellungen → Reporting hinterlegen."</string>
-    <string name="report_error_backendURLInvalid">"Ungültige Backend-URL: %1$s"</string>
     <string name="report_error_serverRejected">"Der Server hat die Meldung abgelehnt."</string>
+    <string name="report_publicNotice">"Deine Meldung ist anonym. Adresse und Kommentar sind aber öffentlich auf GitHub einsehbar."</string>
     <string name="report_submitButton">"Melden"</string>
     <string name="report_successMessage">"Danke – Artikel wurde gemeldet."</string>
     <string name="report_title">"Artikel melden"</string>

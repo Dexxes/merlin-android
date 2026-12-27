@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +48,10 @@ fun ReportArticleSheet(
 ) {
     val isSending by viewModel.reportSending.collectAsState()
     val feedback by viewModel.reportFeedback.collectAsState()
+    val isPublic by viewModel.reportPublic.collectAsState()
     val sheetState = rememberModalBottomSheetState()
+
+    LaunchedEffect(Unit) { viewModel.loadReportNotice() }
 
     var comment by remember { mutableStateOf("") }
 
@@ -90,6 +94,14 @@ fun ReportArticleSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            if (isPublic == true) {
+                Text(
+                    stringResource(R.string.report_publicNotice),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+
             feedback?.let { fb ->
                 val (msg, color) = when (fb) {
                     is ReportFeedback.Success -> stringResource(R.string.report_successMessage) to MaterialTheme.colorScheme.primary
@@ -112,7 +124,7 @@ fun ReportArticleSheet(
                 when {
                     isSending -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     feedback != null -> Button(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
-                    else -> Button(onClick = { viewModel.sendReport(comment) }) { Text(stringResource(R.string.report_submitButton)) }
+                    else -> Button(onClick = { viewModel.sendReport(comment) }, enabled = isPublic != null) { Text(stringResource(R.string.report_submitButton)) }
                 }
             }
         }

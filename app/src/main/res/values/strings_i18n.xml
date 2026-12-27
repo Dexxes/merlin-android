@@ -535,9 +535,8 @@
     <string name="report_articleLabel">"Article"</string>
     <string name="report_commentLabel">"Comment (optional)"</string>
     <string name="report_commentPlaceholder">"What's wrong?"</string>
-    <string name="report_error_backendNotConfigured">"No report backend configured. Please set the URL under Settings → Reporting."</string>
-    <string name="report_error_backendURLInvalid">"Invalid backend URL: %1$s"</string>
     <string name="report_error_serverRejected">"The server rejected the report."</string>
+    <string name="report_publicNotice">"Your report is anonymous. The address and your comment are publicly visible on GitHub."</string>
     <string name="report_submitButton">"Report"</string>
     <string name="report_successMessage">"Thanks – the article has been reported."</string>
     <string name="report_title">"Report Article"</string>
