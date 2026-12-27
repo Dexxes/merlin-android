@@ -47,7 +47,7 @@ Einige Funktionen laden Inhalte direkt von anderen Anbietern. Diese sehen dabei 
 - **Bilder in Artikeln:** Sie werden von den Websites geladen, aus denen die Artikel stammen.
 - **YouTube-Videos:** Das Vorschaubild kommt von `i.ytimg.com`, das Video selbst wird erst geladen, wenn du es antippst, und läuft dann über `youtube-nocookie.com`. Dabei gilt die Datenschutzerklärung von Google.
 - **Videos aus Mediatheken und in Artikeln:** Videos von ARD, ZDF, 3sat und Arte sowie Videos im Artikeltext werden direkt von den Servern der Anbieter gestreamt, sobald du sie abspielst.
-- **Melden von Artikeln:** Wenn du einen Artikel meldest, gehen Adresse und Kommentar an deinen Server. Die Meldung ist anonym. In der Voreinstellung leitet der Server beides ohne Angaben zu dir an die Merlin-Entwickler weiter (merlin.dexxes.de); der Melde-Dialog weist darauf hin. Der Administrator kann Meldungen stattdessen selbst bearbeiten.
+- **Melden von Artikeln:** Wenn du einen Artikel meldest, gehen Adresse und Kommentar an deinen Server. Die Meldung ist anonym. In der Voreinstellung leitet der Server beides ohne Angaben zu dir, aber mit einer zufälligen Kennung des Servers an die Merlin-Entwickler weiter (merlin.dexxes.de); der Melde-Dialog weist darauf hin. Der Administrator kann Meldungen stattdessen selbst bearbeiten.
 - **Anmeldung und Links:** Die Anmeldeseite deines Servers, angeklickte Links und „Über archive.ph öffnen“ öffnen sich im Browser bzw. auf der jeweiligen Website. Bei „Über archive.ph öffnen“ erhält archive.ph die Adresse des Artikels.
 
 ## Was die App nicht tut
@@ -122,7 +122,7 @@ Some features load content directly from other providers. They see your IP addre
 - **Images in articles:** they are loaded from the websites the articles come from.
 - **YouTube videos:** the preview image comes from `i.ytimg.com`; the video itself loads only when you tap it and then plays through `youtube-nocookie.com`. Google's privacy policy applies.
 - **Videos from broadcaster media libraries and in articles:** videos from ARD, ZDF, 3sat and Arte, and videos inside article text, are streamed directly from the providers' servers once you play them.
-- **Reporting articles:** if you report an article, its address and your comment go to your server. The report is anonymous. By default the server forwards both, with nothing about you, to the Merlin developers (merlin.dexxes.de); the report dialog tells you. The administrator can handle reports locally instead.
+- **Reporting articles:** if you report an article, its address and your comment go to your server. The report is anonymous. By default the server forwards both, with nothing about you but with a random ID of the server, to the Merlin developers (merlin.dexxes.de); the report dialog tells you. The administrator can handle reports locally instead.
 - **Login and links:** your server's login page, links and "Open via archive.ph" open in the browser or on the respective website. With "Open via archive.ph", archive.ph receives the article's address.
 
 ## What the app does not do
