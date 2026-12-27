@@ -9,7 +9,9 @@ import dev.merlin.android.network.MerlinApi
 import dev.merlin.android.network.NetworkModule
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -17,7 +19,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -159,43 +160,48 @@ class OfflineAudioStore @Inject constructor(
 
     private class UnsupportedServerException : IOException()
 
-    /** `download=1` liefert nur die fertige Datei; solange der Server rendert, antwortet er 202. */
-    private suspend fun CoroutineScope.fetch(articleId: Int, lang: String) {
+    /** `download=1` rendert den ganzen Artikel und streamt ihn; der Server behält nichts. */
+    private fun CoroutineScope.fetch(articleId: Int, lang: String) {
         val request = Request.Builder()
             .url("${NetworkModule.PLACEHOLDER_BASE_URL}api/articles/$articleId/tts?lang=$lang&download=1")
             .build()
-        val deadline = System.currentTimeMillis() + RENDER_TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            ensureActive()
-            val pending = okHttpClient.newCall(request).execute().use { response ->
-                if (response.code == 202) return@use true
-                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                // Ein alter Server streamt hier live, ohne diesen Header.
-                if (response.header("X-Merlin-Audio-Complete") != "1") throw UnsupportedServerException()
-                directory.mkdirs()
-                val temp = File(directory, "$articleId.tmp")
-                try {
-                    temp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
-                    val expected = response.body.contentLength()
-                    if (expected >= 0 && temp.length() != expected) throw IOException("incomplete download")
-                    ensureActive()
-                    // Die Aufbewahrungsdauer zählt ab dem Download.
-                    temp.setLastModified(System.currentTimeMillis())
-                    if (!temp.renameTo(file(articleId))) throw IOException("cannot store file")
-                } finally {
-                    temp.delete()
-                }
-                false
+        // Bis die ersten Bytes kommen, wartet der Server ggf. auf den Vorlese-Dienst.
+        val client = okHttpClient.newBuilder().readTimeout(2, TimeUnit.MINUTES).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+            // Ein alter Server streamt ohne Schlussmarke.
+            if (response.header("X-Merlin-Audio-Marker") != "1") throw UnsupportedServerException()
+            directory.mkdirs()
+            val temp = File(directory, "$articleId.tmp")
+            try {
+                temp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
+                stripEndMarker(temp)
+                ensureActive()
+                // Die Aufbewahrungsdauer zählt ab dem Download.
+                temp.setLastModified(System.currentTimeMillis())
+                if (!temp.renameTo(file(articleId))) throw IOException("cannot store file")
+            } finally {
+                temp.delete()
             }
-            if (!pending) return
-            delay(RETRY_MS)
         }
-        throw IOException("timeout")
+    }
+
+    /** Prüft die Schlussmarke und schneidet sie ab; fehlt sie, kam nicht alles an. */
+    private fun stripEndMarker(file: File) {
+        RandomAccessFile(file, "rw").use { handle ->
+            val size = handle.length() - END_MARKER.length
+            if (size <= 0) throw IOException("incomplete download")
+            val tail = ByteArray(END_MARKER.length)
+            handle.seek(size)
+            handle.readFully(tail)
+            if (String(tail, Charsets.US_ASCII) != END_MARKER) throw IOException("incomplete download")
+            handle.setLength(size)
+        }
     }
 
     private companion object {
         const val DAY_MS = 86_400_000L
-        const val RETRY_MS = 3_000L
-        const val RENDER_TIMEOUT_MS = 15 * 60 * 1000L
+        /** TtsStreamService::END_MARKER auf dem Server. */
+        const val END_MARKER = "MERLIN-AUDIO-END"
     }
 }
