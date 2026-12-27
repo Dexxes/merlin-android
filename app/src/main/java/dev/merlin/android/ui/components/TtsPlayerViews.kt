@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
@@ -30,10 +32,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.merlin.android.R
 import dev.merlin.android.tts.TtsState
+
+/** Stand des Download-Symbols im Vorlese-Player. */
+internal enum class AudioDownload { NONE, LOADING, STORED }
 
 /**
  * Vorlese-Player des Readers (iOS: `piperSpeechPanel`): flache Kapsel in der Akzentfarbe am
@@ -48,6 +55,8 @@ internal fun TtsPanel(
     onTogglePlayPause: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    download: AudioDownload? = null,
+    onDownloadClick: () -> Unit = {},
 ) {
     Surface(
         shape = CircleShape,
@@ -106,6 +115,29 @@ internal fun TtsPanel(
                         modifier = Modifier.weight(1f),
                     )
                     state.totalMs?.let { Text(formatTime(it), style = MaterialTheme.typography.labelSmall) }
+                    when (download) {
+                        null -> Unit
+                        AudioDownload.LOADING -> {
+                            val description = stringResource(R.string.tts_offline_downloading)
+                            CircularProgressIndicator(
+                                color = onAccentColor,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier
+                                    .padding(horizontal = 8.dp)
+                                    .size(18.dp)
+                                    .semantics { contentDescription = description },
+                            )
+                        }
+                        AudioDownload.NONE, AudioDownload.STORED -> IconButton(onClick = onDownloadClick) {
+                            val stored = download == AudioDownload.STORED
+                            Icon(
+                                if (stored) Icons.Filled.CheckCircle else Icons.Filled.Download,
+                                contentDescription = stringResource(
+                                    if (stored) R.string.tts_offline_remove else R.string.tts_offline_download,
+                                ),
+                            )
+                        }
+                    }
                 }
             }
             IconButton(onClick = onStop) {

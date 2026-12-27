@@ -71,6 +71,7 @@ class PreferencesStore @Inject constructor(
         val EXPANDED_TAG_IDS = stringPreferencesKey("expanded_tag_ids")
         val REPORT_BACKEND_URL = stringPreferencesKey("report_backend_url")
         val CACHE_RETENTION_DAYS = intPreferencesKey("cache_retention_days")
+        val OFFLINE_AUDIO_DAYS = intPreferencesKey("offline_audio_days")
         val NEEDS_SETTINGS_SYNC = booleanPreferencesKey("needs_settings_sync")
         val CACHED_COUNTS = stringPreferencesKey("cached_article_counts")
         val CACHED_TAGS = stringPreferencesKey("cached_tags")
@@ -209,6 +210,10 @@ class PreferencesStore @Inject constructor(
      * vorhalten. Bewusst NICHT server-synchronisiert (wie [prefetchImagesOnWifiOnly])
      * – Speicherkapazität/-bedarf ist pro Gerät unterschiedlich. Default 30.
      */
+    /** Tage, die heruntergeladenes Vorlese-Audio bleibt: 0 = bis zum Archivieren, `null` = noch zu fragen. */
+    val offlineAudioDays: Flow<Int?> = dataStore.data.map { it[Keys.OFFLINE_AUDIO_DAYS] }
+    suspend fun setOfflineAudioDays(value: Int) = dataStore.edit { it[Keys.OFFLINE_AUDIO_DAYS] = value }
+
     val cacheRetentionDays: Flow<Int> = dataStore.data.map { it[Keys.CACHE_RETENTION_DAYS] ?: 30 }
     suspend fun setCacheRetentionDays(value: Int) = dataStore.edit { it[Keys.CACHE_RETENTION_DAYS] = value }
     /** Synchroner Snapshot für Aufrufer außerhalb von Compose (z. B. [ArticleCacheService]). */

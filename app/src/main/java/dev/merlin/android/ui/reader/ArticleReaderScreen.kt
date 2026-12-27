@@ -1,5 +1,7 @@
 package dev.merlin.android.ui.reader
 
+import dev.merlin.android.ui.components.AudioDownload
+import dev.merlin.android.ui.components.AudioRetentionDialog
 import dev.merlin.android.ui.components.TtsPanel
 import dev.merlin.android.viewmodel.TtsViewModel
 import dev.merlin.android.viewmodel.GeniosViewModel
@@ -183,6 +185,9 @@ fun ArticleReaderScreen(
     ttsViewModel: TtsViewModel = hiltViewModel(),
 ) {
     val ttsState by ttsViewModel.state.collectAsState()
+    val offlineAudio by ttsViewModel.offlineState.collectAsState()
+    val offlineAudioDays by ttsViewModel.offlineAudioDays.collectAsState(initial = null)
+    var askAudioRetention by remember { mutableStateOf(false) }
     val article by viewModel.article.collectAsState()
     val geniosLibraries by geniosViewModel.libraries.collectAsState()
     val geniosSelectedIds by geniosViewModel.selectedIds.collectAsState()
@@ -940,7 +945,24 @@ fun ArticleReaderScreen(
                                     }
                                     // Der Vorlese-Player bleibt stehen, auch wenn das Dock wegscrollt.
                                     if (ttsState.isActive) {
+                                        // Audio archivierter Artikel wird nicht aufbewahrt.
+                                        val spokenId = ttsState.articleId
+                                        val download = when {
+                                            spokenId == null || (spokenId == currentArticle.id && currentArticle.isArchived) -> null
+                                            spokenId in offlineAudio.downloading -> AudioDownload.LOADING
+                                            spokenId in offlineAudio.stored -> AudioDownload.STORED
+                                            else -> AudioDownload.NONE
+                                        }
                                         TtsPanel(
+                                            download = download,
+                                            onDownloadClick = {
+                                                when {
+                                                    spokenId == null -> Unit
+                                                    download == AudioDownload.STORED -> ttsViewModel.removeDownload(spokenId)
+                                                    offlineAudioDays == null -> askAudioRetention = true
+                                                    else -> ttsViewModel.download(spokenId, ttsState.lang)
+                                                }
+                                            },
                                             state = ttsState,
                                             accentColor = accentColor,
                                             onAccentColor = onAccentColor,
@@ -1141,6 +1163,26 @@ fun ArticleReaderScreen(
             },
             dismissButton = {
                 TextButton(onClick = { highlightToDelete = null }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
+
+    if (askAudioRetention) {
+        AudioRetentionDialog(
+            onChoose = { days ->
+                askAudioRetention = false
+                ttsState.articleId?.let { ttsViewModel.chooseRetentionAndDownload(days, it, ttsState.lang) }
+            },
+            onDismiss = { askAudioRetention = false },
+        )
+    }
+    offlineAudio.errorRes?.let { error ->
+        AlertDialog(
+            onDismissRequest = ttsViewModel::dismissDownloadError,
+            title = { Text(stringResource(R.string.common_error)) },
+            text = { Text(stringResource(error, *listOfNotNull(offlineAudio.errorArg).toTypedArray())) },
+            confirmButton = {
+                TextButton(onClick = ttsViewModel::dismissDownloadError) { Text(stringResource(R.string.common_ok)) }
             },
         )
     }

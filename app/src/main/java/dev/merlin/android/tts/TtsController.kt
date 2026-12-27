@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.update
 class TtsController @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val store: TtsStore,
+    private val offlineAudio: OfflineAudioStore,
 ) {
     val state: StateFlow<TtsState> = store.state.asStateFlow()
 
@@ -39,12 +40,16 @@ class TtsController @Inject constructor(
         store.state.value = TtsState(
             articleId = article.id,
             title = article.title,
+            lang = lang,
             isLoading = true,
             stepRes = R.string.tts_step_preparingText,
             // Ersatz, bis der Server die Dauer nennt (siehe `TtsService`), wie iOS: 72 s je Lesezeit-Minute.
             totalMs = article.readingTime.takeIf { it > 0 }?.let { (it * 72_000L * (1 - (spot?.pos ?: 0.0))).toLong() },
         )
-        val uri = "${NetworkModule.PLACEHOLDER_BASE_URL}api/articles/${article.id}/tts?lang=$lang".toUri()
+        // Heruntergeladenes Audio spielt ohne Netz. „Ab hier vorlesen“ kommt immer vom
+        // Server, die Datei enthält den ganzen Artikel.
+        val local = if (spot == null) offlineAudio.localFile(article.id) else null
+        val uri = local?.toUri() ?: "${NetworkModule.PLACEHOLDER_BASE_URL}api/articles/${article.id}/tts?lang=$lang".toUri()
             .buildUpon()
             .apply {
                 if (spot != null) {

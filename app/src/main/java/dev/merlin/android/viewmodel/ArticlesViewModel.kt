@@ -87,6 +87,7 @@ class ArticlesViewModel @Inject constructor(
     private val imageCacheService: ImageCacheService,
     private val pdfCacheService: PdfCacheService,
     private val offlineMutationQueue: OfflineMutationQueue,
+    private val offlineAudioStore: dev.merlin.android.tts.OfflineAudioStore,
     private val preferencesStore: PreferencesStore,
     /** Geteilter Coil-Loader mit [dev.merlin.android.data.RefererInterceptor] (siehe `ArticleReaderViewModel`) – für die Artikelbilder in [dev.merlin.android.ui.screens.ArticleCard]. */
     val imageLoader: ImageLoader,
@@ -545,6 +546,7 @@ class ArticlesViewModel @Inject constructor(
                 prefetchImages(page.articles)
                 startProcessingListenerIfNeeded()
                 offlineMutationQueue.drain()
+                offlineAudioStore.reconcile()
             } catch (e: CancellationException) {
                 // Nur der Netzabruf wurde per "Offline starten" abgebrochen → wie Netzfehler behandeln.
                 // Wurde dagegen dieser Job selbst abgebrochen (neuer load()), wirft ensureActive weiter.
