@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   listening. The first download asks how long to keep it (until archived, 7 days
   or a custom number of days); it can be changed in the settings. Archiving or
   deleting an article always removes its audio.
+  The download shows its progress in percent.
 - "Read from here": select a word (or tap a highlight) in an article and tap the
   new button next to "Quote card" to have it read aloud from there. Needs a server
   with the matching merlin-nextcloud change; older servers start at the beginning.

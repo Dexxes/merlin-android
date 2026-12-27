@@ -3,6 +3,7 @@ package dev.merlin.android.ui.components
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.merlin.android.R
 import dev.merlin.android.tts.TtsState
 
@@ -56,6 +58,7 @@ internal fun TtsPanel(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
     download: AudioDownload? = null,
+    downloadProgress: Int? = null,
     onDownloadClick: () -> Unit = {},
 ) {
     Surface(
@@ -117,17 +120,7 @@ internal fun TtsPanel(
                     state.totalMs?.let { Text(formatTime(it), style = MaterialTheme.typography.labelSmall) }
                     when (download) {
                         null -> Unit
-                        AudioDownload.LOADING -> {
-                            val description = stringResource(R.string.tts_offline_downloading)
-                            CircularProgressIndicator(
-                                color = onAccentColor,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier
-                                    .padding(horizontal = 8.dp)
-                                    .size(18.dp)
-                                    .semantics { contentDescription = description },
-                            )
-                        }
+                        AudioDownload.LOADING -> DownloadProgress(downloadProgress, onAccentColor)
                         AudioDownload.NONE, AudioDownload.STORED -> IconButton(onClick = onDownloadClick) {
                             val stored = download == AudioDownload.STORED
                             Icon(
@@ -143,6 +136,33 @@ internal fun TtsPanel(
             IconButton(onClick = onStop) {
                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.articleReader_sideMenu_stopReadAloud))
             }
+        }
+    }
+}
+
+/** Ring mit Prozentzahl; ohne Zahl (noch keine Daten) dreht er nur. */
+@Composable
+private fun DownloadProgress(percent: Int?, color: Color) {
+    val description = stringResource(R.string.tts_offline_downloading)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .size(28.dp)
+            .semantics(mergeDescendants = true) { contentDescription = description },
+    ) {
+        val modifier = Modifier.matchParentSize()
+        if (percent == null) {
+            CircularProgressIndicator(color = color, strokeWidth = 2.dp, modifier = modifier)
+        } else {
+            CircularProgressIndicator(
+                progress = { percent / 100f },
+                color = color,
+                trackColor = color.copy(alpha = 0.3f),
+                strokeWidth = 2.dp,
+                modifier = modifier,
+            )
+            Text("$percent", color = color, fontSize = 10.sp)
         }
     }
 }

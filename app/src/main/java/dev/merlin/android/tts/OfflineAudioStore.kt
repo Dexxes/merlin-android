@@ -9,6 +9,8 @@ import dev.merlin.android.network.MerlinApi
 import dev.merlin.android.network.NetworkModule
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -20,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -32,6 +35,8 @@ import retrofit2.HttpException
 data class OfflineAudioState(
     val stored: Set<Int> = emptySet(),
     val downloading: Set<Int> = emptySet(),
+    /** Fortschritt laufender Downloads in Prozent (geschätzt, höchstens 99). */
+    val progress: Map<Int, Int> = emptyMap(),
     @param:StringRes val errorRes: Int? = null,
     /** Platzhalter-Wert zu [errorRes]. */
     val errorArg: String? = null,
@@ -98,7 +103,11 @@ class OfflineAudioStore @Inject constructor(
     fun remove(articleId: Int) {
         jobs.remove(articleId)?.cancel()
         file(articleId).delete()
-        mutableState.update { it.copy(stored = it.stored - articleId, downloading = it.downloading - articleId) }
+        mutableState.update { it.copy(
+            stored = it.stored - articleId,
+            downloading = it.downloading - articleId,
+            progress = it.progress - articleId,
+        ) }
     }
 
     /**
@@ -151,7 +160,7 @@ class OfflineAudioStore @Inject constructor(
                 fail(R.string.tts_offline_failed, e.message.orEmpty())
             }
             jobs.remove(articleId)
-            mutableState.update { it.copy(downloading = it.downloading - articleId) }
+            mutableState.update { it.copy(downloading = it.downloading - articleId, progress = it.progress - articleId) }
         }
     }
 
@@ -174,7 +183,11 @@ class OfflineAudioStore @Inject constructor(
             directory.mkdirs()
             val temp = File(directory, "$articleId.tmp")
             try {
-                temp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
+                // Die Größe steht beim Streamen noch nicht fest: aus der geschätzten Dauer.
+                val seconds = response.header("X-Merlin-Audio-Duration")?.toLongOrNull() ?: 0L
+                temp.outputStream().use { out ->
+                    copyWithProgress(response.body.byteStream(), out, seconds * BYTES_PER_SECOND, articleId)
+                }
                 stripEndMarker(temp)
                 ensureActive()
                 // Die Aufbewahrungsdauer zählt ab dem Download.
@@ -182,6 +195,29 @@ class OfflineAudioStore @Inject constructor(
                 if (!temp.renameTo(file(articleId))) throw IOException("cannot store file")
             } finally {
                 temp.delete()
+            }
+        }
+    }
+
+    private fun CoroutineScope.copyWithProgress(
+        input: InputStream,
+        out: OutputStream,
+        expected: Long,
+        articleId: Int,
+    ) {
+        val buffer = ByteArray(8 * 1024)
+        var received = 0L
+        var shown = -1
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return
+            out.write(buffer, 0, read)
+            received += read
+            if (expected <= 0) continue
+            val percent = (received * 100 / expected).coerceAtMost(99).toInt()
+            if (percent != shown && isActive) {
+                shown = percent
+                mutableState.update { it.copy(progress = it.progress + (articleId to percent)) }
             }
         }
     }
@@ -202,6 +238,8 @@ class OfflineAudioStore @Inject constructor(
     private companion object {
         const val DAY_MS = 86_400_000L
         /** TtsStreamService::END_MARKER auf dem Server. */
+        /** MP3 mit 48 kbit/s (Vorgabe von merlin-tts). */
+        const val BYTES_PER_SECOND = 6_000L
         const val END_MARKER = "MERLIN-AUDIO-END"
     }
 }

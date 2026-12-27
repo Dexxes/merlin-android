@@ -955,6 +955,7 @@ fun ArticleReaderScreen(
                                         }
                                         TtsPanel(
                                             download = download,
+                                            downloadProgress = spokenId?.let { offlineAudio.progress[it] },
                                             onDownloadClick = {
                                                 when {
                                                     spokenId == null -> Unit
