@@ -100,7 +100,7 @@ class CredentialsStore @Inject constructor(
             prefs.edit().putString(KEY_BACKEND_KIND, value.name).apply()
         }
 
-    /** Nextcloud-only-Features - merlin-server liefert sie (noch) nicht. */
+    /** Nextcloud-only-Features - merlin-server liefert sie (noch) nicht. Vorlesen (TTS) gehört nicht dazu. */
     val supportsNextcloudOnlyFeatures: Boolean
         get() = backendKind == BackendKind.NEXTCLOUD
 

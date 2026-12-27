@@ -1,5 +1,10 @@
 package dev.merlin.android.ui.reader
 
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import dev.merlin.android.models.GeniosLink
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.Highlight
 import dev.merlin.android.models.ReaderTheme
@@ -72,6 +77,8 @@ object ReaderHtmlBuilder {
         val readingTimeFormat: String,
         val imageUnavailable: String,
         val locale: Locale,
+        /** „Weiter bei …“ vor dem Start eines Videos, Platzhalter `%1${'$'}s`. */
+        val resumeAtFormat: String = "",
     )
 
     fun build(
@@ -90,6 +97,7 @@ object ReaderHtmlBuilder {
         // Reihenfolge wie im iOS-Template (`buildReaderHTML` in ArticleReaderView.swift):
         // Titelbild einfügen → Titelbild-Entfernung bei ARD/ZDF/3sat/Arte → Aufmacher-Video →
         // YouTube-Karten.
+        val markerSrc = article.content?.let { ReaderMediaRewriter.parseMarker(it)?.src }
         val bodyHtml = ReaderMediaRewriter.rewriteYouTubeEmbeds(
             promoteHeroVideo(
                 stripHeroImageIfShownAsVideoCover(
@@ -101,7 +109,7 @@ object ReaderHtmlBuilder {
                 ),
                 article,
             ),
-        )
+        ) { videoId -> videoId in article.url || markerSrc?.contains(videoId) == true }
         val leadsWithHero = leadsWithHero(bodyHtml, article)
         val css = buildCss(appearance, isSystemDark, transparentBackground)
         val headerHtml = buildHeaderHtml(article, leadsWithHero, texts)
@@ -175,7 +183,8 @@ object ReaderHtmlBuilder {
      */
     /** Texte, die `READER_JS` zur Laufzeit braucht, als JSON (über [jsonForScript] sicher maskiert). */
     private fun i18nJson(texts: ReaderTexts): String =
-        "{\"imageUnavailable\":${jsonForScript(texts.imageUnavailable)}}"
+        "{\"imageUnavailable\":${jsonForScript(texts.imageUnavailable)}," +
+            "\"resumeAt\":${jsonForScript(texts.resumeAtFormat.replace("%1\$s", "{time}"))}}"
 
     private fun buildFooterHtml(article: Article): String {
         val parts = listOfNotNull(
@@ -203,6 +212,78 @@ object ReaderHtmlBuilder {
             ReaderTheme.DARK -> Triple("#000000", "#E8E8E8", "#98989D")
             ReaderTheme.SEPIA -> Triple("#F5ECD9", "#3A2E1F", "#7A6350")
         }
+
+    /**
+     * Setzt „Bei Genios suchen“ unter das Titelbild (ohne Titelbild unter den Header) bzw. entfernt
+     * den Block wieder (leere [links]). Zentriert und im Plakatstil: Fläche in [accentHex], Lupe,
+     * gesperrte Großbuchstaben. Als eigenes Element `<merlin-genios>` wie die Support-Box, damit sich
+     * die XPaths der Markierungen nicht verschieben (siehe [buildSupportBoxScript]).
+     * Bei mehreren Bibliotheken klappt ein `<details>` die Auswahl auf. Alle Texte per `textContent`.
+     */
+    fun geniosScript(links: List<GeniosLink>, label: String, accentHex: String): String {
+        val data = buildJsonArray {
+            links.forEach { link ->
+                add(buildJsonObject {
+                    put("name", link.name)
+                    put("url", link.url)
+                })
+            }
+        }
+        val title = JsonPrimitive(label)
+        val accent = if (HEX_COLOR.matches(accentHex)) accentHex else "#FF3B30"
+        val onAccent = PosterColors.onAccentHex(accent)
+        return """
+            (function() {
+              var old = document.querySelector('merlin-genios'); if (old) old.remove();
+              var links = $data, label = $title;
+              var header = document.getElementById('merlin-header');
+              if (!links.length || !header) return;
+              var style = 'display:inline-flex;align-items:center;justify-content:center;gap:10px;margin:4px 0;padding:14px 24px;background:$accent;color:$onAccent;border-radius:2px;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:2px;line-height:1.3;text-transform:uppercase;cursor:pointer;';
+              function icon() {
+                var ns = 'http://www.w3.org/2000/svg';
+                var svg = document.createElementNS(ns, 'svg');
+                var attrs = {width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'square', 'aria-hidden': 'true'};
+                Object.keys(attrs).forEach(function(key) { svg.setAttribute(key, attrs[key]); });
+                var path = document.createElementNS(ns, 'path');
+                path.setAttribute('d', 'M11.1 6.5a4.6 4.6 0 1 1-9.2 0a4.6 4.6 0 1 1 9.2 0M10 10l4.4 4.4');
+                svg.appendChild(path);
+                return svg;
+              }
+              function anchor(link, text) {
+                var a = document.createElement('a');
+                a.href = link.url; a.textContent = text; a.style.cssText = style;
+                a.addEventListener('click', function(ev) {
+                  ev.preventDefault(); ev.stopPropagation(); MerlinHighlightBridge.onOpenExternalLink(link.url);
+                });
+                return a;
+              }
+              var box = document.createElement('merlin-genios');
+              var hero = document.body.classList.contains('merlin-leads-hero')
+                ? document.querySelector('#merlin-content > figure:first-child, #merlin-content > img:first-child')
+                : null;
+              box.style.cssText = 'display:block;text-align:center;padding:' + (hero ? '12px 0' : '12px 20px 0') + ';-webkit-user-select:none;user-select:none;';
+              if (links.length === 1) {
+                var button = anchor(links[0], label);
+                button.insertBefore(icon(), button.firstChild);
+                box.appendChild(button);
+              } else {
+                var details = document.createElement('details');
+                var summary = document.createElement('summary');
+                summary.textContent = label; summary.style.cssText = style;
+                summary.insertBefore(icon(), summary.firstChild);
+                details.appendChild(summary);
+                links.forEach(function(link) {
+                  var row = document.createElement('div');
+                  row.appendChild(anchor(link, link.name));
+                  details.appendChild(row);
+                });
+                box.appendChild(details);
+              }
+              var after = hero || header;
+              after.parentNode.insertBefore(box, after.nextSibling);
+            })();
+        """.trimIndent()
+    }
 
     /**
      * Plakat-Header wie `articleHeader` in `ArticleReaderView.swift` (Design „Plakat-Header mit
@@ -431,9 +512,9 @@ object ReaderHtmlBuilder {
             .merlin-poster-steps { height: ${stepsHeight}px; background: $stepsGradient; }
             /* Unten liegt die Bottom-Bar (bzw. Freihand-Leiste) als Overlay über der WebView und
                blendet am Artikelende immer ein: Ihre Höhe kommt als --merlin-bottom-bar aus
-               ArticleReaderScreen (CSS-px = dp), 54px ist die feste Leistenhöhe bis dahin. Ohne
+               ArticleReaderScreen (CSS-px = dp), 70px (Dock samt Abstand) gilt bis dahin. Ohne
                diesen Abstand war die Quellenangabe am Ende halb verdeckt. */
-            #merlin-content { padding: 16px 20px calc(40px + var(--merlin-bottom-bar, 54px)); }
+            #merlin-content { padding: 16px 20px calc(40px + var(--merlin-bottom-bar, 70px)); }
             .merlin-leads-hero #merlin-content { padding-top: 0; }
             /* Erstes Element direkt unter dem Header bekommt keinen eigenen Top-Margin. */
             #merlin-content > *:first-child { margin-top: 0; }
@@ -455,6 +536,9 @@ object ReaderHtmlBuilder {
             img + p, figure + p { margin-top: 1em; }
             /* Links in Textfarbe, Unterstreichung in der gedämpften Farbe (wie iOS). */
             a { color: $fg; text-decoration: underline; text-decoration-color: $mutedFg; }
+            /* Lange URLs umbrechen, statt aus dem Bild zu laufen. */
+            #merlin-content { overflow-wrap: break-word; }
+            a { overflow-wrap: anywhere; }
             p { margin: 0 0 1em 0; }
             h1, h2, h3 { line-height: 1.3; margin-top: 1.6em; margin-bottom: 0.4em; }
             h1 { font-size: 1.5em; }
@@ -1081,6 +1165,39 @@ window.MerlinReader = (function() {
     return text;
   }
 
+  // „Ab hier vorlesen“: der Text ab dem ersten markierten Wort bzw. ab der angetippten
+  // Markierung und dessen ungefähre Lage (0 bis 1); der Server sucht die Stelle in seinem
+  // Vorlesetext. Ohne Bildunterschriften und Boxen, die nicht vorgelesen werden. '' = nichts.
+  function readFromSpot(highlightId) {
+    var sel = window.getSelection(), r = null;
+    if (highlightId != null) {
+      var spans = marksOf(highlightId);
+      if (spans.length) { r = document.createRange(); r.selectNodeContents(spans[0]); }
+    } else if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+      r = sel.getRangeAt(0);
+    }
+    if (!r) return '';
+    var w = document.createTreeWalker(contentRoot(), NodeFilter.SHOW_TEXT);
+    var skip = 'figcaption,merlin-support-box,merlin-author-box,script,style,noscript';
+    var text = '', start = -1, n;
+    while ((n = w.nextNode())) {
+      if (n.parentElement && n.parentElement.closest(skip)) continue;
+      if (start < 0) {
+        if (n === r.startContainer) {
+          var o = r.startOffset;
+          while (o > 0 && /[\p{L}\p{N}]/u.test(n.data[o - 1])) o--;
+          start = text.length + o;
+        } else if (r.comparePoint(n, 0) >= 0) {
+          start = text.length;
+        }
+      }
+      text += n.data;
+    }
+    if (start < 0 || !text.slice(start).trim()) return '';
+    if (sel) sel.removeAllRanges();
+    return JSON.stringify({ from: text.slice(start, start + 200), pos: start / text.length });
+  }
+
   // „Im Text zeigen“ aus dem Kommentar-Sheet.
   function reveal(id) {
     var spans = marksOf(id);
@@ -1117,7 +1234,13 @@ window.MerlinReader = (function() {
       var imgs = Array.prototype.slice.call(document.querySelectorAll('img')).filter(function(i) { return !i.closest(notLightbox); });
       var index = imgs.indexOf(img);
       var srcs = imgs.map(function(i) { return i.src; });
-      MerlinHighlightBridge.onImageTap(JSON.stringify({ index: index, srcs: srcs }));
+      // Bildunterschrift (inkl. Bildquelle) der umgebenden <figure>, sonst leer.
+      var captions = imgs.map(function(i) {
+        var fig = i.closest('figure');
+        var cap = fig && fig.querySelector('figcaption');
+        return cap ? cap.innerText.trim() : '';
+      });
+      MerlinHighlightBridge.onImageTap(JSON.stringify({ index: index, srcs: srcs, captions: captions }));
     }
   });
 
@@ -1193,6 +1316,7 @@ window.MerlinReader = (function() {
     createHighlightFromSelection: createHighlightFromSelection,
     commentFromSelection: commentFromSelection,
     quoteSelection: quoteSelection,
+    readFromSpot: readFromSpot,
     reveal: reveal
   };
 })();

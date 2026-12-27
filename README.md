@@ -27,7 +27,7 @@ same data model and API surface.
   (merlin-nextcloud), photos optionally compressed
 - **Dual backend support**: connect to a Nextcloud instance or to a
   standalone `merlin-server`, selectable during onboarding or later in
-  Settings. Nextcloud-only features (TTS, SSE, settings sync, public share,
+  Settings. Nextcloud-only features (SSE, settings sync, public share,
   YouTube embed proxy) are automatically hidden when using the standalone
   backend
 - Login via Nextcloud/`merlin-server` Login Flow v2 (opened in a Custom Tab)
@@ -80,7 +80,7 @@ layout.
 
 Onboarding/login, offline-first persistence, reminders, the article
 list/reader UI, share extension, and settings are complete, as is the onboarding
-tour. The TTS panel is still outstanding. See [`CHANGELOG.md`](CHANGELOG.md)
+tour. See [`CHANGELOG.md`](CHANGELOG.md)
 for details.
 
 ## Privacy

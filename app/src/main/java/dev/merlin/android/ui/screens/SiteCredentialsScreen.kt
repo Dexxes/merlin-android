@@ -1,5 +1,9 @@
 package dev.merlin.android.ui.screens
 
+import dev.merlin.android.viewmodel.GeniosViewModel
+import dev.merlin.android.ui.genios.GeniosSection
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +79,7 @@ fun SiteCredentialsScreen(
     onBack: () -> Unit,
     preselectedDomain: String? = null,
     viewModel: SiteCredentialsViewModel = hiltViewModel(),
+    geniosViewModel: GeniosViewModel = hiltViewModel(),
 ) {
     val credentials by viewModel.credentials.collectAsState()
     val connectableDomains by viewModel.connectableDomains.collectAsState()
@@ -87,6 +92,7 @@ fun SiteCredentialsScreen(
     // nicht bei jeder Recomposition – daher `Unit` als Key statt `preselectedDomain`).
     LaunchedEffect(Unit) {
         preselectedDomain?.let { editDomain = it }
+        geniosViewModel.refresh()
     }
 
     Scaffold(
@@ -108,7 +114,10 @@ fun SiteCredentialsScreen(
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
                 credentials.isEmpty() && connectableDomains.isEmpty() -> {
-                    EmptySiteCredentialsState(modifier = Modifier.align(Alignment.Center))
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        EmptySiteCredentialsState(modifier = Modifier.align(Alignment.CenterHorizontally))
+                        GeniosSection(geniosViewModel, Modifier.padding(16.dp))
+                    }
                 }
                 else -> {
                     LazyColumn(
@@ -145,6 +154,9 @@ fun SiteCredentialsScreen(
                             items(connectableDomains, key = { it }) { domain ->
                                 ConnectableDomainRow(domain = domain, onClick = { editDomain = domain })
                             }
+                        }
+                        item(key = "genios") {
+                            GeniosSection(geniosViewModel, Modifier.padding(top = 16.dp))
                         }
                     }
                 }

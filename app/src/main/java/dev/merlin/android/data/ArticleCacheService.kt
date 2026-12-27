@@ -2,6 +2,7 @@ package dev.merlin.android.data
 
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.ArticleFilter
+import dev.merlin.android.tts.OfflineAudioStore
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +33,7 @@ class ArticleCacheService @Inject constructor(
     private val articleDao: ArticleDao,
     private val json: Json,
     private val preferencesStore: PreferencesStore,
+    private val offlineAudioStore: OfflineAudioStore,
 ) {
     private val mutex = Mutex()
 
@@ -75,6 +77,8 @@ class ArticleCacheService @Inject constructor(
      */
     suspend fun upsert(articles: List<Article>) {
         if (articles.isEmpty()) return
+        // Archivierte Artikel behalten kein Offline-Audio.
+        articles.filter { it.isArchived }.forEach { offlineAudioStore.remove(it.id) }
         mutex.withLock {
             val now = System.currentTimeMillis()
             articleDao.upsertAll(
@@ -89,6 +93,7 @@ class ArticleCacheService @Inject constructor(
 
     /** Entfernt einen einzelnen Artikel (nach permanentem Löschen). */
     suspend fun remove(id: Int) = mutex.withLock {
+        offlineAudioStore.remove(id)
         articleDao.deleteById(id)
     }
 
@@ -99,6 +104,7 @@ class ArticleCacheService @Inject constructor(
 
     /** Leert den gesamten Cache (Logout/Account-Wechsel). */
     suspend fun clear() = mutex.withLock {
+        offlineAudioStore.clear()
         articleDao.clearAll()
     }
 

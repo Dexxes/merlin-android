@@ -30,12 +30,10 @@
     <string name="android_articleList_closeSearch">"Close search"</string>
     <string name="android_articleList_favoriteAdded">"Added to favorites"</string>
     <string name="android_articleList_favoriteRemoved">"Removed from favorites"</string>
-    <string name="android_articleList_hideArchived">"Hide archive"</string>
     <string name="android_articleList_noThumbnail">"No preview image"</string>
     <string name="android_articleList_offlineBanner">"Offline – showing cached articles"</string>
     <string name="android_articleList_paywall">"Paywall"</string>
     <string name="android_articleList_readingTimeMinutes">"%1$d min"</string>
-    <string name="android_articleList_showArchived">"Show archive"</string>
     <string name="android_articleList_unsupportedSite">"Site not supported"</string>
     <string name="android_articleReader_archiveAndBack">"Archive and go back"</string>
     <string name="android_articleReader_loadFailed">"Article could not be loaded"</string>
@@ -55,8 +53,8 @@
     <string name="android_login_error_failed">"Login failed"</string>
     <string name="android_login_error_invalidServerUrl">"Invalid server URL"</string>
     <string name="android_login_error_timeout">"Login timed out. Please try again."</string>
-    <string name="android_onboarding_navigationMenu_body">"Tap the menu button at the top left to filter articles, browse tags, and open Settings."</string>
-    <string name="android_onboarding_readerMenu_body">"While reading, tap the menu button in the bottom bar to share, edit article tags, set reminders, and more."</string>
+    <string name="android_onboarding_navigationMenu_body">"Use the dock at the bottom to switch between text, video, audio and files, choose a view and open your tags. Filters, reminders, settings and search are at the top."</string>
+    <string name="android_onboarding_readerMenu_body">"Under “…” in the dock: add to favorites, find in the article, read hands-free, edit tags, set reminders, and more. Next to it are back, archive and share."</string>
     <string name="android_onboarding_undo_body">"Archived or deleted something by accident? Tap Undo in the notice at the bottom of the screen."</string>
     <string name="android_onboarding_undo_title">"Undo"</string>
     <string name="android_progressEdge_bottom">"Bottom"</string>
@@ -106,11 +104,8 @@
     <string name="android_tags_add">"Add tag"</string>
     <string name="android_tags_error_deleteOffline">"No connection – tag not deleted."</string>
     <string name="android_tags_error_moveOffline">"No connection – tag not moved."</string>
-    <string name="android_tags_error_nameExists">"A tag with this name already exists."</string>
     <string name="android_tags_noneYet">"No tags yet."</string>
     <string name="android_tags_removeNamed">"Remove “%1$s”"</string>
-    <string name="android_tags_renameMenu">"Rename…"</string>
-    <string name="android_tags_renameTitle">"Rename tag"</string>
     <string name="api_error_decoding_atPath">"%1$s at '%2$s' – %3$s"</string>
     <string name="api_error_decoding_dataCorrupted">"Data unreadable"</string>
     <string name="api_error_decoding_keyNotFound">"Key missing: %1$s"</string>
@@ -165,6 +160,7 @@
     <string name="articleList_filter_unread">"Unread"</string>
     <string name="articleList_filter_unseen">"Unwatched"</string>
     <string name="articleList_filter_videos">"Videos"</string>
+    <string name="articleList_hideArchived">"Hide archived"</string>
     <string name="articleList_loadMore_retryButton">"Load older articles"</string>
     <string name="articleList_miniPlayer_fallbackTitle">"Reading aloud"</string>
     <string name="articleList_scrollToTop">"Scroll to top"</string>
@@ -333,6 +329,7 @@
     <string name="articleReader_sideMenu_openInBrowser">"Open in Browser"</string>
     <string name="articleReader_sideMenu_openViaArchive">"Open via archive.ph"</string>
     <string name="articleReader_sideMenu_publicLink">"Create Public Link"</string>
+    <string name="articleReader_sideMenu_readFromHere">"Read from here"</string>
     <string name="articleReader_sideMenu_removeFavorite">"Remove from Favorites"</string>
     <string name="articleReader_sideMenu_reportArticle">"Report Article…"</string>
     <string name="articleReader_sideMenu_setReminder">"Set Reminder…"</string>
@@ -419,6 +416,9 @@
     <string name="navigationMenu_listView">"List View"</string>
     <string name="navigationMenu_mediaTypePicker">"Media type"</string>
     <string name="navigationMenu_moveTag">"Move to…"</string>
+    <string name="navigationMenu_renameTag_nameExists">"A tag with this name already exists."</string>
+    <string name="navigationMenu_renameTag_title">"Rename tag"</string>
+    <string name="navigationMenu_renameTagAction">"Rename…"</string>
     <string name="navigationMenu_tab_audio">"Audio"</string>
     <string name="navigationMenu_tab_files">"Files"</string>
     <string name="navigationMenu_tab_text">"Text"</string>
@@ -434,6 +434,7 @@
     <string name="onboarding_cardControls_body">"Top left: filter, reminders and settings (switch between list and card view and restart this tour there). Top right: search and add. At the bottom you switch between text, video, audio and files, pick the view and open your tags. The buttons hide while you scroll."</string>
     <string name="onboarding_cardControls_title">"Controls"</string>
     <string name="onboarding_crossPromo_body">"Save from the share menu on the go, in the browser on your computer and from emails in Thunderbird. Then keep reading on any device where you left off, with the same highlights and tags."</string>
+    <string name="onboarding_crossPromo_edge">"Edge: save pages and links"</string>
     <string name="onboarding_crossPromo_shareLink">"Share link"</string>
     <string name="onboarding_crossPromo_thunderbird">"Thunderbird: save links and entire emails"</string>
     <string name="onboarding_crossPromo_title">"Merlin is better together"</string>
@@ -475,7 +476,7 @@
     <string name="onboarding_retention_title">"Retention period"</string>
     <string name="onboarding_step1_body">"A quick tour of the most important features."</string>
     <string name="onboarding_step1_title">"Welcome to Merlin!"</string>
-    <string name="onboarding_step10_body">"Set a reminder so you don't forget to read an article. Find all reminders in the navigation menu."</string>
+    <string name="onboarding_step10_body">"Set a reminder so you don’t forget to read an article. You’ll find all reminders under the bell at the top."</string>
     <string name="onboarding_step10_title">"Reminders"</string>
     <string name="onboarding_step11_body">"Found broken formatting? Report the article so we can fix that."</string>
     <string name="onboarding_step11_bodyShare">"Found broken formatting? Tap Share at the bottom and report the article so we can fix that."</string>
@@ -487,8 +488,8 @@
     <string name="onboarding_step2_body">"Tap + to save any URL, or share links from your browser, messenger app, and other apps via the Share dialog."</string>
     <string name="onboarding_step2_title">"Add Articles"</string>
     <string name="onboarding_step3_body">"Swipe from the left edge to switch between Text, Video, and Audio, filter articles, browse tags, and open Settings. You can also restart this tour from there."</string>
-    <string name="onboarding_step3_title">"Navigation Menu"</string>
-    <string name="onboarding_step4_body">"Prefer a compact list or visual cards? Toggle between List and Card View anytime from the navigation menu."</string>
+    <string name="onboarding_step3_title">"Navigation"</string>
+    <string name="onboarding_step4_body">"Do you prefer a compact list or cards? Switch any time with the gear at the top."</string>
     <string name="onboarding_step4_title">"Switch View"</string>
     <string name="onboarding_step5_body">"Swipe any article to the left to archive it, mark it as a favorite, or delete it."</string>
     <string name="onboarding_step5_title">"Quick Actions"</string>
@@ -534,9 +535,8 @@
     <string name="report_articleLabel">"Article"</string>
     <string name="report_commentLabel">"Comment (optional)"</string>
     <string name="report_commentPlaceholder">"What's wrong?"</string>
-    <string name="report_error_backendNotConfigured">"No report backend configured. Please set the URL under Settings → Reporting."</string>
-    <string name="report_error_backendURLInvalid">"Invalid backend URL: %1$s"</string>
     <string name="report_error_serverRejected">"The server rejected the report."</string>
+    <string name="report_forwardNotice">"Your report is anonymous. The URL and your comment are sent to the Merlin developers."</string>
     <string name="report_submitButton">"Report"</string>
     <string name="report_successMessage">"Thanks – the article has been reported."</string>
     <string name="report_title">"Report Article"</string>
@@ -570,6 +570,8 @@
     <string name="settings_cache_wifiOnlyToggle">"Prefetch images on Wi-Fi only"</string>
     <string name="settings_developer_modeToggle">"Developer Mode"</string>
     <string name="settings_developer_sectionHeader">"Developer"</string>
+    <string name="settings_offlineAudio_retentionLabel">"Keep audio"</string>
+    <string name="settings_offlineAudio_sectionHeader">"Offline audio"</string>
     <string name="settings_paywall_footer">"Manage login credentials for paywalled sites so Merlin can fetch the full article content."</string>
     <string name="settings_paywall_rowTitle">"Site Credentials"</string>
     <string name="settings_preferences_defaultViewLabel">"Default view"</string>
@@ -670,6 +672,21 @@
     <string name="tts_error_notConfigured">"No server connected. Please log in first."</string>
     <string name="tts_error_server">"Server error: HTTP %1$d"</string>
     <string name="tts_error_tempFile">"Could not open the temporary file."</string>
+    <string name="tts_offline_askMessage">"Applies to all downloads on this device. Archiving always deletes the audio."</string>
+    <string name="tts_offline_askTitle">"How long should the audio be kept?"</string>
+    <string name="tts_offline_custom">"Custom number of days"</string>
+    <string name="tts_offline_customTitle">"Number of days"</string>
+    <plurals name="tts_offline_days">
+        <item quantity="one">"%1$d day"</item>
+        <item quantity="other">"%1$d days"</item>
+    </plurals>
+    <string name="tts_offline_download">"Download for offline listening"</string>
+    <string name="tts_offline_downloaded">"Audio downloaded"</string>
+    <string name="tts_offline_downloading">"Downloading audio"</string>
+    <string name="tts_offline_failed">"Download failed: %1$s"</string>
+    <string name="tts_offline_remove">"Remove offline audio"</string>
+    <string name="tts_offline_unsupported">"The server does not support audio downloads yet."</string>
+    <string name="tts_offline_untilArchived">"Until archived"</string>
     <string name="tts_step_generatingAudio">"Generating audio …"</string>
     <string name="tts_step_preparingText">"Preparing text …"</string>
     <string name="tts_step_sendingText">"Sending text to the voice model …"</string>

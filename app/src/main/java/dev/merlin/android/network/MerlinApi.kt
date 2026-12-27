@@ -6,6 +6,7 @@ import dev.merlin.android.models.CommentCreateRequest
 import dev.merlin.android.models.CommentUpdateRequest
 import dev.merlin.android.models.CommentsPayload
 import dev.merlin.android.models.FavoritedAtSerializer
+import dev.merlin.android.models.GeniosLibrariesResponse
 import dev.merlin.android.models.Highlight
 import dev.merlin.android.models.HighlightCreate
 import dev.merlin.android.models.HighlightUpdate
@@ -17,6 +18,7 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
@@ -54,6 +56,10 @@ interface MerlinApi {
         @Query("offset") offset: Int = 0,
     ): List<Article>
 
+    /** Domains, für die gar keine Hinzufügen-Anfrage rausgeht, siehe `data/UnsupportedSites.kt`. */
+    @GET("api/unsupported-sites")
+    suspend fun getUnsupportedSites(): UnsupportedSitesResponse
+
     @POST("api/articles")
     suspend fun createArticle(@Body body: CreateArticleRequest): Article
 
@@ -90,6 +96,10 @@ interface MerlinApi {
     @PUT("api/articles/{id}/file-name")
     suspend fun renameFile(@Path("id") id: Int, @Body body: RenameFileRequest): Article
 
+    /** Mit `media` nur an Server, die `inlineMediaPositions` liefern; ältere überschrieben sonst den Aufmacher-Stand. */
+    @PUT("api/articles/{id}/media-position")
+    suspend fun updateMediaPosition(@Path("id") id: Int, @Body body: UpdateMediaPositionRequest): MediaPositionResponse
+
     @PUT("api/articles/{id}/progress")
     suspend fun updateProgress(@Path("id") id: Int, @Body body: UpdateProgressRequest): ProgressResponse
 
@@ -112,6 +122,10 @@ interface MerlinApi {
 
     @GET("api/tags")
     suspend fun listTags(): List<Tag>
+
+    /** Meldet einen fehlerhaft dargestellten Artikel. */
+    @POST("api/report-backend/report")
+    suspend fun reportArticle(@Body body: ReportArticleRequest): okhttp3.ResponseBody
 
     @POST("api/tags")
     suspend fun createTag(@Body body: CreateTagRequest): Tag
@@ -211,6 +225,18 @@ interface MerlinApi {
     @PUT("api/settings")
     suspend fun updateSettings(@Body body: Settings): SuccessResponse
 
+    /** Alle Einstellungen roh, für Schlüssel außerhalb von [Settings] (`geniosLibraries`). */
+    @GET("api/settings")
+    suspend fun getRawSettings(): JsonObject
+
+    /** Speichert nur die genannten Einstellungen. */
+    @PUT("api/settings")
+    suspend fun updateRawSettings(@Body body: Map<String, String>): SuccessResponse
+
+    /** Bibliotheken mit GENIOS eBib (siehe `GeniosLibraryStore`). */
+    @GET("api/genios-libraries")
+    suspend fun getGeniosLibraries(): GeniosLibrariesResponse
+
     // ── Public Share ─────────────────────────────────────────────────────
     // Ein Artikel hat höchstens einen Share-Link (siehe ShareController im
     // Backend: "Regenerieren" tauscht nur den Token aus statt einen zweiten
@@ -279,6 +305,9 @@ interface MerlinApi {
     suspend fun deleteSiteCredential(@Path("domain") domain: String): Response<Unit>
 }
 
+@Serializable
+data class ReportArticleRequest(val url: String, val comment: String)
+
 /**
  * Antwort von `GET api/articles/counts`: Zählungen je oberster Kategorie
  * (siehe `ArticleCounts`/`ArticleCountGroup` in merlin-featureset/merlin-api.yaml
@@ -306,7 +335,15 @@ data class CategoryCounts(
 )
 
 @Serializable
-data class CreateArticleRequest(val url: String, val tagIds: List<Int> = emptyList())
+data class CreateArticleRequest(
+    val url: String,
+    val tagIds: List<Int> = emptyList(),
+    /** Server antwortet für nicht unterstützte Seiten mit 422 statt einen leeren Artikel anzulegen. */
+    val rejectUnsupported: Boolean = false,
+)
+
+@Serializable
+data class UnsupportedSitesResponse(val domains: List<String> = emptyList())
 
 @Serializable
 data class UpdateArticleRequest(
@@ -372,6 +409,13 @@ data class ToggleArchiveResponse(val isArchived: Boolean, val archivedAt: String
 data class UpdateProgressRequest(val progress: Float, val updatedAt: Long)
 
 @Serializable
+/** [media] ist die URL eines Players mitten im Text; ohne gilt der Stand dem Hauptmedium des Artikels. */
+data class UpdateMediaPositionRequest(val position: Double, val updatedAt: Long, val media: String? = null)
+
+@Serializable
+data class MediaPositionResponse(val mediaPosition: Double = 0.0, val mediaUpdatedAt: Long = 0L)
+
+@Serializable
 data class ProgressResponse(val scrollProgress: Float = 0f, val scrollUpdatedAt: Long = 0L)
 
 @Serializable
@@ -426,12 +470,9 @@ data class Settings(
     val resumeOnOpen: String = "1",
     @Serializable(with = CoercingStringSerializer::class)
     val accentColor: String = "#FF3B30",
-    // Additiv: Backend-URL für die Report-Funktion (Äquivalent zu
-    // `settings["reportBackendUrl"]` im rohen Dictionary, das
-    // `ReportService.swift` aus `MerlinAPI.shared.getSettings()` liest).
-    // Default "" = nicht konfiguriert, siehe ReportService.kt.
+    // Nur lesend: "1", wenn Meldungen an die Merlin-Entwickler gehen.
     @Serializable(with = CoercingStringSerializer::class)
-    val reportBackendUrl: String = "",
+    val reportsForwarded: String = "0",
     // Uhrzeiten der Schnellauswahl für Erinnerungen; leer bei älteren Servern.
     @Serializable(with = CoercingStringSerializer::class)
     val reminderEveningTime: String = "",

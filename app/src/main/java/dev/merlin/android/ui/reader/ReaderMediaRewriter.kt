@@ -69,7 +69,7 @@ object ReaderMediaRewriter {
 
         fun escaped(value: String) = value.replace("&", "&amp;").replace("\"", "&quot;")
         val sourceDiv = "<div class=\"merlin-inline-media-source\" data-media-kind=\"video\"" +
-            " data-media-delivery=\"$delivery\" data-media-src=\"${escaped(src)}\">" +
+            " data-media-hero=\"1\" data-media-delivery=\"$delivery\" data-media-src=\"${escaped(src)}\">" +
             link + "</div>"
 
         // Marker ausblenden (vor dem Umbau der Figure, die davor steht – Offsets bleiben gültig).
@@ -161,7 +161,11 @@ object ReaderMediaRewriter {
      * Die Karte statt des Original-`<iframe>`s bleibt trotzdem: keine YouTube-Requests/Cookies,
      * bevor der Nutzer das Video wirklich abspielen will.
      */
-    fun rewriteYouTubeEmbeds(content: String): String = iframeTagRegex.replace(content) { tagMatch ->
+    fun rewriteYouTubeEmbeds(
+        content: String,
+        // true für das Video, das der Artikel selbst ist: nur dafür wird die Position gemerkt.
+        isMainVideo: (String) -> Boolean = { false },
+    ): String = iframeTagRegex.replace(content) { tagMatch ->
         val tag = tagMatch.value
         val rawSrc = srcAttrRegex.find(tag)?.groupValues?.get(1) ?: return@replace tag
         val decodedSrc = rawSrc
@@ -191,6 +195,7 @@ object ReaderMediaRewriter {
 
         // videoId/startSeconds bestehen nur aus [A-Za-z0-9_-] bzw. Ziffern – kein Escaping nötig.
         "<div class=\"merlin-yt-embed\" data-yt-id=\"$videoId\" data-yt-start=\"$startSeconds\" " +
+            (if (isMainVideo(videoId)) "data-yt-main=\"1\" " else "") +
             "style=\"position:relative;cursor:pointer;border-radius:8px;overflow:hidden;background:#000;aspect-ratio:16/9;margin:8px 0;\">" +
             "<img src=\"https://i.ytimg.com/vi/$videoId/hqdefault.jpg\" alt=\"\" " +
             "style=\"width:100%;height:100%;object-fit:cover;display:block;margin:0;border-radius:0;\">" +
@@ -209,6 +214,41 @@ object ReaderMediaRewriter {
      */
     const val YOUTUBE_JS = """
 (function(){
+  // Der YouTube-Player schickt seinen Stand erst, nachdem sich die Seite bei ihm gemeldet hat.
+  function trackYouTube(frame){
+    var time=0,duration=0,state=-1,last=0,started=false;
+    frame.addEventListener('load',function(){
+      frame.contentWindow.postMessage(JSON.stringify({event:'listening',id:'merlin'}),'*');
+    });
+    window.addEventListener('message',function(e){
+      if(e.source!==frame.contentWindow||typeof e.data!=='string')return;
+      var data;
+      try{data=JSON.parse(e.data);}catch(err){return;}
+      var info=data.info;
+      if((data.event!=='infoDelivery'&&data.event!=='initialDelivery')||!info)return;
+      if(typeof info.currentTime==='number')time=info.currentTime;
+      if(typeof info.duration==='number')duration=info.duration;
+      var changed=typeof info.playerState==='number'&&info.playerState!==state;
+      if(changed)state=info.playerState;
+      if(state===1)started=true;
+      if(!started)return;
+      var stopped=changed&&(state===0||state===2);
+      if(!stopped&&Math.abs(time-last)<5)return;
+      last=time;
+      MerlinHighlightBridge.onMediaPosition(state===0?0:time,duration,stopped);
+    });
+  }
+  // „Weiter bei …“ unter dem Play-Knopf (verschwindet mit ihm beim Start).
+  document.querySelectorAll('.merlin-yt-embed[data-yt-main]').forEach(function(card){
+    var saved=MerlinHighlightBridge.mediaPosition();
+    var template=(window.MERLIN_I18N||{}).resumeAt;
+    if(!(saved>1)||!template)return;
+    var total=Math.floor(saved),h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=total%60;
+    var badge=document.createElement('span');
+    badge.className='merlin-resume merlin-resume--center';
+    badge.textContent=template.replace('{time}',(h?h+':'+(m<10?'0':''):'')+m+':'+(s<10?'0':'')+s);
+    card.appendChild(badge);
+  });
   document.querySelectorAll('.merlin-yt-embed').forEach(function(card){
     card.addEventListener('click',function(e){
       if(card.getAttribute('data-yt-active'))return;
@@ -220,6 +260,12 @@ object ReaderMediaRewriter {
       var src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)
         +'?autoplay=1&playsinline=1&controls=1&modestbranding=1&rel=0';
       var start=card.getAttribute('data-yt-start')||'';
+      var main=card.hasAttribute('data-yt-main');
+      if(main){
+        var saved=Math.floor(MerlinHighlightBridge.mediaPosition());
+        if(saved>1)start=String(saved);
+        src+='&enablejsapi=1&origin='+encodeURIComponent(location.origin);
+      }
       if(start)src+='&start='+encodeURIComponent(start);
       Array.prototype.forEach.call(card.children,function(c){c.style.display='none';});
       var f=document.createElement('iframe');
@@ -227,6 +273,7 @@ object ReaderMediaRewriter {
       f.setAttribute('allowfullscreen','');
       f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
       f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;';
+      if(main)trackYouTube(f);
       f.src=src;
       card.style.cursor='default';
       card.appendChild(f);
@@ -246,6 +293,29 @@ object ReaderMediaRewriter {
     const val INLINE_MEDIA_JS = """
 (function(){
   var PLAYABLE='merlin-inline-media--playable';
+  function trackPosition(media,key){
+    var bridge=MerlinHighlightBridge;
+    function saved(){return key?bridge.mediaPosition(key):bridge.mediaPosition();}
+    var asked=false,resumed=false,last=0;
+    function report(flush){
+      if(!resumed||media.readyState<1)return;
+      if(!flush&&Math.abs(media.currentTime-last)<5)return;
+      last=media.currentTime;
+      var duration=isFinite(media.duration)?media.duration:0;
+      if(key)bridge.onMediaPosition(key,media.currentTime,duration,flush);
+      else bridge.onMediaPosition(media.currentTime,duration,flush);
+    }
+    media.addEventListener('play',function(){
+      if(asked)return;
+      asked=true;
+      var seconds=saved();
+      function seek(){if(seconds>1)media.currentTime=seconds;last=seconds;resumed=true;}
+      if(media.readyState>=1)seek();else media.addEventListener('loadedmetadata',seek,{once:true});
+    });
+    media.addEventListener('timeupdate',function(){report(false);});
+    media.addEventListener('pause',function(){report(true);});
+    media.addEventListener('ended',function(){report(true);});
+  }
   document.querySelectorAll('figure.merlin-inline-media').forEach(function(figure){
     if(figure.querySelector('merlin-inline-player'))return;
     var source=figure.querySelector('div.merlin-inline-media-source[data-media-kind]');
@@ -256,32 +326,61 @@ object ReaderMediaRewriter {
     if((kind!=='video'&&kind!=='audio')||(delivery!=='file'&&delivery!=='hls')||src.indexOf('https://')!==0)return;
 
     var media=document.createElement(kind);
-    media.controls=true;
     media.preload='none';
     media.setAttribute('playsinline','');
     var poster=figure.querySelector('img');
     media.src=src;
+    var hero=source.hasAttribute('data-media-hero');
+    // Der Aufmacher merkt sich den Stand am Artikel, jeder Player mitten im Text je Medien-URL.
+    trackPosition(media,hero?null:src);
 
     var player=document.createElement('merlin-inline-player');
     player.className='merlin-inline-player--'+kind;
     player.appendChild(media);
+    var image=poster&&(poster.currentSrc||poster.src);
     // Abweichung von iOS: Android-WebView malt das `poster`-Attribut nicht randlos (ein Poster mit
     // anderem Seitenverhältnis als die Box landet linksbündig, daneben scheint die Akzentfläche
-    // durch). Das Vorschaubild ist deshalb der Hintergrund des Player-Elements (`cover`), das
-    // Video bleibt bis zum Start durchsichtig. Den grauen Standard-Poster der WebView unterdrückt
-    // `getDefaultVideoPoster` in ReaderWebView.kt.
-    if(kind==='video'&&poster&&(poster.currentSrc||poster.src)){
-      player.style.backgroundImage='url("'+(poster.currentSrc||poster.src).replace(/["\\]/g,encodeURIComponent)+'")';
-      player.classList.add('merlin-inline-player--poster');
-      media.addEventListener('play',function(){player.classList.add('merlin-inline-player--started');},{once:true});
+    // durch). Das Vorschaubild ist deshalb der Hintergrund des Player-Elements (`cover`). Den grauen
+    // Standard-Poster der WebView unterdrückt `getDefaultVideoPoster` in ReaderWebView.kt.
+    if(image)player.style.backgroundImage='url("'+image.replace(/["\\]/g,encodeURIComponent)+'")';
+    // Wie in der iOS-App: vor dem Start nur Cover und Play-Knopf, der Player erscheint erst beim
+    // Antippen. Ton ohne Cover hat nichts zu verdecken und behält seine Leiste.
+    if(kind==='video'||image){
+      player.classList.add(kind==='video'?'merlin-inline-player--poster':'merlin-inline-player--cover');
+      var play=document.createElement('button');
+      play.type='button';
+      play.className='merlin-inline-play';
+      play.setAttribute('aria-label','Play');
+      play.addEventListener('click',function(e){e.stopPropagation();media.play();});
+      player.appendChild(play);
+      media.addEventListener('play',function(){
+        media.controls=true;
+        player.classList.add('merlin-inline-player--started');
+      },{once:true});
+    }else{
+      media.controls=true;
+    }
+    if(kind==='video'&&image){
       // Die Box hat das Seitenverhältnis des Vorschaubilds (wie WebKit mit poster), sobald Videodaten
       // da sind das des Videos. Das Video füllt die Box absolut, damit Bild und Bedienelemente
       // deckungsgleich sind (die WebView legte das Video sonst schmaler als die Box an).
       var ratio=function(w,h){if(w>0&&h>0)player.style.aspectRatio=w+' / '+h;};
       var probe=new Image();
       probe.onload=function(){if(media.readyState<1)ratio(probe.naturalWidth,probe.naturalHeight);};
-      probe.src=poster.currentSrc||poster.src;
+      probe.src=image;
       media.addEventListener('loadedmetadata',function(){ratio(media.videoWidth,media.videoHeight);});
+    }
+    var saved=hero?MerlinHighlightBridge.mediaPosition():MerlinHighlightBridge.mediaPosition(src);
+    var template=(window.MERLIN_I18N||{}).resumeAt;
+    if(saved>1&&template){
+      var total=Math.floor(saved),h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=total%60;
+      var badge=document.createElement('button');
+      badge.type='button';
+      badge.className='merlin-resume'+(play?' merlin-resume--center':'');
+      badge.textContent=template.replace('{time}',(h?h+':'+(m<10?'0':''):'')+m+':'+(s<10?'0':'')+s);
+      badge.addEventListener('click',function(e){e.stopPropagation();media.play();});
+      media.addEventListener('play',function(){badge.remove();},{once:true});
+      player.appendChild(badge);
     }
     figure.insertBefore(player,figure.firstChild);
     figure.classList.add(PLAYABLE);
@@ -311,20 +410,43 @@ object ReaderMediaRewriter {
               background: #000; border-radius: 8px; object-fit: contain;
             }
             merlin-inline-player audio { display: block; width: 100%; }
-            merlin-inline-player.merlin-inline-player--poster {
+            merlin-inline-player.merlin-inline-player--poster,
+            merlin-inline-player.merlin-inline-player--cover {
               position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 125vw;
               background-color: #000; background-position: center; background-size: cover;
               background-repeat: no-repeat; border-radius: 8px; overflow: hidden;
+            }
+            merlin-inline-player.merlin-inline-player--cover {
+              max-width: 420px; aspect-ratio: 1 / 1; margin-left: auto; margin-right: auto;
             }
             merlin-inline-player.merlin-inline-player--poster video {
               position: absolute; top: 0; left: 0;
               width: 100% !important; height: 100% !important; max-width: none !important;
               max-height: none; aspect-ratio: auto; margin: 0; border-radius: 0;
             }
-            /* Ohne poster legt Blink eine graue Fläche über die ganze Box – bis zum Start weg damit. */
+            merlin-inline-player.merlin-inline-player--cover audio {
+              position: absolute; left: 8px; bottom: 8px; width: calc(100% - 16px);
+            }
+            /* Vor dem Start ist vom Player nichts zu sehen, nur Cover und Play-Knopf. */
             merlin-inline-player.merlin-inline-player--poster:not(.merlin-inline-player--started) video,
-            merlin-inline-player.merlin-inline-player--poster:not(.merlin-inline-player--started) video::-webkit-media-controls {
-              background: transparent;
+            merlin-inline-player.merlin-inline-player--cover:not(.merlin-inline-player--started) audio {
+              visibility: hidden;
+            }
+            merlin-inline-player .merlin-inline-play {
+              position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+              width: 56px; height: 56px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+              -webkit-appearance: none; appearance: none;
+              background: rgba(0,0,0,0.65) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M8 5v14l11-7z'/%3E%3C/svg%3E") center / 24px 24px no-repeat;
+            }
+            merlin-inline-player.merlin-inline-player--started .merlin-inline-play { display: none; }
+            .merlin-resume {
+              display: table; margin: 6px auto 0; padding: 4px 12px; border: 0; border-radius: 999px;
+              -webkit-appearance: none; appearance: none;
+              color: #fff; background: rgba(0,0,0,0.55); font: 600 14px sans-serif;
+              font-variant-numeric: tabular-nums; white-space: nowrap;
+            }
+            .merlin-resume.merlin-resume--center {
+              position: absolute; top: calc(50% + 36px); left: 50%; transform: translateX(-50%); margin: 0;
             }
             #merlin-content > figure.merlin-inline-media:first-child merlin-inline-player { margin: 0; border-radius: 0; }
 """

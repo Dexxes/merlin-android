@@ -73,7 +73,6 @@ fun AppearanceSheet(
     val lineHeight by viewModel.lineHeight.collectAsState()
     val accentColorHex by viewModel.accentColorHex.collectAsState()
     val progressEdge by viewModel.progressEdge.collectAsState()
-    val handsFreeButton by viewModel.handsFreeButton.collectAsState()
     val quoteMode by viewModel.quoteMode.collectAsState()
     val paperTexture by viewModel.paperTexture.collectAsState()
     val isSystemDark = isSystemInDarkTheme()
@@ -266,28 +265,6 @@ fun AppearanceSheet(
                     checked = paperTexture,
                     onCheckedChange = { viewModel.setPaperTexture(it) },
                     enabled = paperApplies,
-                )
-            }
-
-            // Freihand-Lesemodus: blendet den Button in der Bottom-Bar ein (Standard: an), wie
-            // `handsFreeRow` im iOS-Erscheinungsbild-Sheet. Nur lokal, nicht mit dem Server gesynct.
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.articleReader_appearance_handsFree), style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        stringResource(R.string.articleReader_appearance_handsFreeFooter),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                Switch(
-                    checked = handsFreeButton,
-                    onCheckedChange = { viewModel.setHandsFreeButton(it) },
                 )
             }
 

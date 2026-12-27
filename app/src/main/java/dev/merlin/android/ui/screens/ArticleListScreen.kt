@@ -1,11 +1,37 @@
 package dev.merlin.android.ui.screens
 
+import dev.merlin.android.ui.components.TtsMiniPlayer
+import dev.merlin.android.viewmodel.TtsViewModel
+import android.content.res.Configuration
+import dev.merlin.android.viewmodel.GeniosViewModel
+import dev.merlin.android.ui.genios.GeniosLibraryPickerDialog
 import androidx.compose.animation.AnimatedVisibility
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.core.graphics.toColorInt
+import dev.merlin.android.ui.reader.PosterColors
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,38 +44,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -57,9 +68,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,15 +79,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +93,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import dev.merlin.android.R
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.ArticleFilter
@@ -99,16 +109,12 @@ import dev.merlin.android.viewmodel.ArticlesViewModel
 import kotlinx.coroutines.launch
 
 /**
- * Äquivalent zu `ArticleListView.swift`: Artikelliste mit Seitenmenü ([ListDrawerContent],
- * Gegenstück zu `ListFlyoutModifier.swift`), Suchfeld hinter dem Lupen-Icon neben dem Menü-Button, Pull-to-Refresh,
- * Nachladen beim Scrollen und filterabhängigem Leer-Zustand.
- *
- * Toolbar wie auf iOS: in der Mitte Logo und Name der Ansicht bzw. des Tags, rechts „+“ und
- * das Augen-Symbol (Tag-Filter bzw. Archiv-Sichtbarkeit in der Tag-Ansicht). Anders als auf
- * iOS öffnet das Seitenmenü über den Menü-Button links statt per Wischen vom Rand: der linke
- * Bildschirmrand gehört auf Android der System-Zurück-Geste.
+ * Äquivalent zu `ArticleListView.swift`: Artikelliste mit schwebenden Knöpfen oben
+ * ([ListTopChrome]) und Dock unten ([ListDock]), Pull-to-Refresh, Nachladen beim Scrollen und
+ * filterabhängigem Leer-Zustand. Knöpfe und Dock verschwinden beim Runterscrollen und kommen
+ * beim Hochscrollen wieder.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ArticleListScreen(
     onArticleClick: (Int) -> Unit,
@@ -117,7 +123,9 @@ fun ArticleListScreen(
     viewModel: ArticlesViewModel = hiltViewModel(),
 ) {
     val articles by viewModel.filteredArticles.collectAsState()
+    val offlineAudio by viewModel.offlineAudio.collectAsState()
     val allLoaded by viewModel.articles.collectAsState()
+    val slideInIds by viewModel.slideInIds.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isOffline by viewModel.isOffline.collectAsState()
@@ -130,6 +138,8 @@ fun ArticleListScreen(
     val tagTree by viewModel.tagTree.collectAsState()
     val expandedTagIds by viewModel.expandedTagIds.collectAsState()
     val isCardView by viewModel.isCardView.collectAsState()
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val cardColumns = if (isCardView && isLandscape) 2 else 1
     val accentColorHex by viewModel.accentColorHex.collectAsState()
     val selectedTagId by viewModel.selectedTagId.collectAsState()
     val showArchivedInTagView by viewModel.showArchivedInTagView.collectAsState()
@@ -141,20 +151,17 @@ fun ArticleListScreen(
     val selectedTagName = selectedTagId?.let { id -> allTags.firstOrNull { it.id == id }?.name }
 
     var searchVisible by remember { mutableStateOf(false) }
-    val searchFocusRequester = remember { FocusRequester() }
     var tagsArticleId by remember { mutableStateOf<Int?>(null) }
     var showAddSheet by remember { mutableStateOf(false) }
     var showTagFilterSheet by remember { mutableStateOf(false) }
-    /** Tag, dessen „Verschieben nach…“-Sheet bzw. Lösch-Bestätigung offen ist (langes Drücken im Seitenmenü). */
+    var showTagSheet by remember { mutableStateOf(false) }
+    /** Tag, dessen „Verschieben nach…“-Sheet bzw. Lösch-Bestätigung offen ist (langes Drücken in der Tag-Liste). */
     var tagToMove by remember { mutableStateOf<Tag?>(null) }
     var tagToDelete by remember { mutableStateOf<Tag?>(null) }
     var tagToRename by remember { mutableStateOf<Tag?>(null) }
     /** Datei-Eintrag, dessen Umbenennen-Dialog offen ist. */
     var renameArticleId by remember { mutableStateOf<Int?>(null) }
     val supportsNextcloudOnly = viewModel.supportsNextcloudOnlyFeatures
-
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
 
     // Echte Archiv-Ansicht (nicht die Tag-Ansicht): dort keine Archiv-Aktion und keine
     // Archiv-Markierung – wie `isArchiveView` in ArticleListView.swift.
@@ -165,6 +172,8 @@ fun ArticleListScreen(
     val activeSwipeKey = remember { mutableStateOf<Any?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val ttsViewModel: TtsViewModel = hiltViewModel()
+    val ttsState by ttsViewModel.state.collectAsState()
 
     // Snackbar mit "Rückgängig"-Action, sobald eine Mutation passiert ist (Android hat keine
     // Shake-Geste, daher ersetzt der Snackbar-Button iOS' Shake-to-Undo).
@@ -205,18 +214,6 @@ fun ArticleListScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Beim Öffnen des Seitenmenüs bleibt der gewählte Tag sichtbar: seine Eltern-Tags aufklappen.
-    LaunchedEffect(drawerState.targetValue) {
-        if (drawerState.targetValue == DrawerValue.Open) viewModel.expandAncestorsOfSelectedTag()
-    }
-
-    fun closeDrawer(then: () -> Unit = {}) {
-        scope.launch {
-            drawerState.close()
-            then()
-        }
-    }
-
     /** Lesefortschritt per Last-Write-Wins aus lokalem und Server-Wert (wie `resolvedInitialFraction`). */
     fun progressFor(article: Article): Float {
         val local = localProgress[article.id] ?: return article.scrollProgress
@@ -224,213 +221,101 @@ fun ArticleListScreen(
     }
 
     val tourDone by viewModel.tourDone.collectAsState()
-    val readerHandsFreeButton by viewModel.readerHandsFreeButton.collectAsState()
     val tourAnchors = rememberTourAnchors()
 
     // Scroll-Position der gerade sichtbaren Liste, für den Nach-oben-Knopf. Der Zustand selbst
     // entsteht bei der Liste, damit er wie bisher mit ihr verschwindet.
-    var visibleListState by remember { mutableStateOf<LazyListState?>(null) }
+    var visibleListState by remember { mutableStateOf<LazyGridState?>(null) }
+
+    // Schwebende Knöpfe und Dock: beim Runterscrollen ausblenden, beim Hochscrollen wieder
+    // zeigen; erst nach 24 dp in die neue Richtung, damit kleines Zittern nichts auslöst.
+    var chromeVisible by remember { mutableStateOf(true) }
+    val threshold = with(LocalDensity.current) { 24.dp.toPx() }
+    val chromeScroll = remember(threshold) {
+        object : NestedScrollConnection {
+            private var travelled = 0f
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // Am oberen Ende weiterziehen (Pull-to-Refresh) zeigt sie immer.
+                if (available.y > 0f) {
+                    chromeVisible = true
+                    travelled = 0f
+                    return Offset.Zero
+                }
+                val delta = consumed.y
+                if (delta * travelled < 0f) travelled = 0f
+                travelled += delta
+                if (travelled < -threshold) chromeVisible = false
+                if (travelled > threshold) chromeVisible = true
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(selectedFilter, selectedTagId, isCardView, articles.isEmpty()) { chromeVisible = true }
+    val isAtTop by remember {
+        derivedStateOf {
+            visibleListState?.let { it.firstVisibleItemIndex == 0 && it.firstVisibleItemScrollOffset < threshold } ?: true
+        }
+    }
+    val showChrome = chromeVisible || isAtTop || tourDone == false
+    // System-Navigationsleiste wie im Reader an die schwebenden Elemente koppeln: Sie
+    // verschwindet beim Runterscrollen und kommt beim Hochscrollen zurück. Ein Wisch vom
+    // unteren Rand zeigt sie solange kurz an.
+    val view = LocalView.current
+    LaunchedEffect(showChrome) {
+        if (view.isInEditMode) return@LaunchedEffect
+        // Erst nach dem Scrollen umschalten: die Leiste ändert die Höhe der Liste, mitten im
+        // Scrollen ruckelt das.
+        snapshotFlow { visibleListState?.isScrollInProgress == true }.first { !it }
+        val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (showChrome) {
+            controller.show(WindowInsetsCompat.Type.navigationBars())
+        } else {
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            if (!view.isInEditMode) {
+                WindowCompat.getInsetsController((view.context as Activity).window, view)
+                    .show(WindowInsetsCompat.Type.navigationBars())
+            }
+        }
+    }
+    val imeVisible = WindowInsets.isImeVisible
+    val showDock = showChrome && !(searchVisible && imeVisible)
+
+    val accent = remember(accentColorHex) {
+        runCatching { Color(accentColorHex.toColorInt()) }.getOrDefault(Color.Red)
+    }
+    val onAccent = remember(accentColorHex) { Color(PosterColors.onAccentHex(accentColorHex).toColorInt()) }
+
+    // Höhe der Offline-/Fehlerzeilen unter den Knöpfen, damit die Liste darunter beginnt.
+    var bannerHeightPx by remember { mutableIntStateOf(0) }
+    val bannerHeight = with(LocalDensity.current) { bannerHeightPx.toDp() }
+
+    fun closeSearch() {
+        viewModel.setSearchQuery("")
+        searchVisible = false
+    }
+    BackHandler(enabled = searchVisible) { closeSearch() }
 
     Box(Modifier.fillMaxSize()) {
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        // Nur zum Schließen per Wischen; Öffnen über den Menü-Button (siehe KDoc).
-        gesturesEnabled = drawerState.isOpen,
-        drawerContent = {
-            ListDrawerContent(
-                // Bei jedem Öffnen auf die Gruppe des aktiven Filters zurückspringen.
-                initialGroup = selectedFilter.group,
-                resetKey = drawerState.targetValue == DrawerValue.Open,
-                selectedFilter = selectedFilter,
-                selectedTagId = selectedTagId,
-                counts = counts,
-                tagTree = tagTree,
-                expandedTagIds = expandedTagIds,
-                showFilesTab = supportsNextcloudOnly,
-                canMoveTags = supportsNextcloudOnly,
-                isCardView = isCardView,
-                onSelectFilter = { filter -> closeDrawer { viewModel.selectFilter(filter) } },
-                onSelectTag = { tagId -> closeDrawer { viewModel.selectTag(tagId) } },
-                onSetTagExpanded = viewModel::setTagExpanded,
-                onRenameTag = { tag -> tagToRename = tag },
-                onMoveTag = { tag -> tagToMove = tag },
-                onDeleteTag = { tag -> tagToDelete = tag },
-                onToggleCardView = { closeDrawer { viewModel.setIsCardView(!isCardView) } },
-                onRemindersClick = { closeDrawer(onRemindersClick) },
-                onSettingsClick = { closeDrawer(onSettingsClick) },
-                onAppTourClick = { closeDrawer { viewModel.setTourDone(false) } },
-                modifier = Modifier.tourAnchor(tourAnchors, TourAnchor.LIST_DRAWER),
-                viewToggleModifier = Modifier.tourAnchor(tourAnchors, TourAnchor.VIEW_TOGGLE),
-            )
-        },
-    ) {
-        Scaffold(
-            topBar = {
-                CenterAlignedTopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(
-                                bitmap = ImageBitmap.imageResource(R.drawable.merlin_logo),
-                                contentDescription = null,
-                                filterQuality = FilterQuality.None,
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(RoundedCornerShape(6.dp)),
-                            )
-                            if (selectedTagName != null) {
-                                Icon(
-                                    imageVector = Icons.Filled.Tag,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(start = 6.dp).size(18.dp),
-                                )
-                                // Einzeilig wie auf iOS: lange Tag-/Ansichtsnamen werden gekürzt statt umzubrechen.
-                                Text(
-                                    selectedTagName,
-                                    // Wie der kompakte Inline-Titel auf iOS: kleiner als titleLarge, damit
-                                    // auch „Nicht geöffnet“ zwischen Menü/Suche und Auge/Plus passt.
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(start = 4.dp).weight(1f, fill = false),
-                                )
-                            } else {
-                                Text(
-                                    stringResource(selectedFilter.label),
-                                    // Wie der kompakte Inline-Titel auf iOS: kleiner als titleLarge, damit
-                                    // auch „Nicht geöffnet“ zwischen Menü/Suche und Auge/Plus passt.
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false),
-                                )
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        Row {
-                            IconButton(
-                                onClick = { scope.launch { drawerState.open() } },
-                                modifier = Modifier.tourAnchor(tourAnchors, TourAnchor.MENU_BUTTON),
-                            ) {
-                                Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.android_common_menu))
-                            }
-                            // Suchfeld ein-/ausblenden; beim Ausblenden wird die Suche geleert,
-                            // damit kein unsichtbarer Filter auf der Liste liegen bleibt.
-                            IconButton(
-                                onClick = {
-                                    if (searchVisible) viewModel.setSearchQuery("")
-                                    searchVisible = !searchVisible
-                                },
-                            ) {
-                                Icon(
-                                    Icons.Filled.Search,
-                                    contentDescription = stringResource(if (searchVisible) R.string.android_articleList_closeSearch else R.string.android_common_search),
-                                    tint = if (searchVisible) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        // Äquivalent zum iOS-Augen-Button (Badge = Zahl ausgeblendeter Tags). In der
-                        // Einzel-Tag-Ansicht schaltet derselbe Button die Archiv-Sichtbarkeit für diesen Tag.
-                        IconButton(
-                            onClick = {
-                                if (selectedTagId != null) {
-                                    viewModel.toggleShowArchivedInTagView()
-                                } else {
-                                    showTagFilterSheet = true
-                                }
-                            },
-                        ) {
-                            if (selectedTagId != null) {
-                                Icon(
-                                    imageVector = if (showArchivedInTagView) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                    contentDescription = stringResource(if (showArchivedInTagView) R.string.android_articleList_hideArchived else R.string.android_articleList_showArchived),
-                                )
-                            } else {
-                                BadgedBox(
-                                    badge = {
-                                        if (excludedTagIds.isNotEmpty()) {
-                                            Badge { Text("${excludedTagIds.size}") }
-                                        }
-                                    },
-                                ) {
-                                    Icon(Icons.Filled.VisibilityOff, contentDescription = stringResource(R.string.tagFilterSheet_title))
-                                }
-                            }
-                        }
-                        IconButton(
-                            onClick = { showAddSheet = true },
-                            modifier = Modifier.tourAnchor(tourAnchors, TourAnchor.PLUS_BUTTON),
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.addArticle_title))
-                        }
-                    },
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(),
+        val refreshState = rememberPullToRefreshState()
+        PullToRefreshBox(
+            isRefreshing = isLoading,
+            onRefresh = { viewModel.load() },
+            state = refreshState,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = refreshState,
+                    isRefreshing = isLoading,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = TOP_CHROME_HEIGHT),
                 )
             },
-            // Im FAB-Slot, damit die Snackbar („Rückgängig“) den Knopf nicht verdeckt.
-            floatingActionButton = { ScrollToTopButton(visibleListState, isCardView) },
-            snackbarHost = {
-                SnackbarHost(snackbarHostState) { data ->
-                    Snackbar(snackbarData = data)
-                }
-            },
-        ) { padding ->
-            Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-
-                // Suchfeld über das Lupen-Icon neben dem Menü-Button ein- und ausblendbar.
-                if (searchVisible) {
-                    LaunchedEffect(Unit) { searchFocusRequester.requestFocus() }
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = viewModel::setSearchQuery,
-                        placeholder = { Text(stringResource(R.string.articleList_searchPlaceholder)) },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                                    Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.android_articleList_clearSearch))
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                            .focusRequester(searchFocusRequester),
-                    )
-                }
-
-                if (isOffline) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.CloudOff, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(
-                            text = stringResource(R.string.android_articleList_offlineBanner),
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(start = 6.dp),
-                        )
-                    }
-                }
-
-                if (error != null) {
-                    Text(
-                        text = error.orEmpty(),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
-
-                PullToRefreshBox(
-                    isRefreshing = isLoading,
-                    onRefresh = { viewModel.load() },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
+            modifier = Modifier.fillMaxSize().nestedScroll(chromeScroll),
+        ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         when {
                             isLoading && articles.isEmpty() -> {
@@ -445,14 +330,33 @@ fun ArticleListScreen(
                                 )
                             }
                             else -> {
-                                val listState = rememberLazyListState()
+                                // Kartenansicht im Querformat zweispaltig. Ein Grid für alle Fälle, damit
+                                // die Scrollposition beim Drehen erhalten bleibt.
+                                val listState = rememberLazyGridState()
                                 DisposableEffect(listState) {
                                     visibleListState = listState
                                     onDispose { if (visibleListState === listState) visibleListState = null }
                                 }
-                                LazyColumn(
+                                // Steht die Liste ganz oben, hielte das Grid die bisher erste Karte
+                                // fest und neue lägen unsichtbar darüber.
+                                SideEffect {
+                                    if (isCardView && articles.firstOrNull()?.id in slideInIds &&
+                                        listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                                    ) {
+                                        listState.requestScrollToItem(0)
+                                    }
+                                }
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(cardColumns),
                                     state = listState,
-                                    contentPadding = if (isCardView) PaddingValues(horizontal = 12.dp, vertical = 6.dp) else PaddingValues(0.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    // Platz für die schwebenden Knöpfe oben und das Dock unten.
+                                    contentPadding = PaddingValues(
+                                        start = if (isCardView) 12.dp else 0.dp,
+                                        end = if (isCardView) 12.dp else 0.dp,
+                                        top = TOP_CHROME_HEIGHT + bannerHeight,
+                                        bottom = DOCK_HEIGHT + if (ttsState.isActive) TTS_PLAYER_HEIGHT else 0.dp,
+                                    ),
                                     verticalArrangement = if (isCardView) Arrangement.spacedBy(12.dp) else Arrangement.Top,
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
@@ -461,6 +365,10 @@ fun ArticleListScreen(
                                         if (isCardView) {
                                             ArticleGridCard(
                                                 article = article,
+                                                // Übrige Karten rücken weich nach, neue gleiten herein.
+                                                modifier = Modifier
+                                                    .animateItem(fadeInSpec = null, placementSpec = tween(SLIDE_IN_MILLIS), fadeOutSpec = null)
+                                                    .slideIn(article.id in slideInIds) { viewModel.onSlidIn(article.id) },
                                                 imageLoader = viewModel.imageLoader,
                                                 onClick = { onArticleClick(article.id) },
                                                 onToggleFavorite = { viewModel.toggleFavorite(article) },
@@ -473,6 +381,7 @@ fun ArticleListScreen(
                                                 showArchiveAction = !isArchiveView,
                                                 showArchivedState = !isArchiveView,
                                                 accentColorHex = accentColorHex,
+                                                audioStored = article.id in offlineAudio.stored,
                                             )
                                         } else {
                                             Column(
@@ -494,6 +403,7 @@ fun ArticleListScreen(
                                                     showArchiveAction = !isArchiveView,
                                                     showArchivedState = !isArchiveView,
                                                     accentColorHex = accentColorHex,
+                                                    audioStored = article.id in offlineAudio.stored,
                                                 )
                                                 HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
                                             }
@@ -502,13 +412,13 @@ fun ArticleListScreen(
                                     // Letzte Zeile, solange der Server ältere Artikel hat: Spinner beim
                                     // Nachladen, nach einem Fehler ein Button (wie `loadMoreFooter`).
                                     if (loadMoreFailed) {
-                                        item(key = "loadMoreRetry") {
+                                        item(key = "loadMoreRetry", span = { GridItemSpan(maxLineSpan) }) {
                                             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                                                 TextButton(onClick = { viewModel.retryLoadMore() }) { Text(stringResource(R.string.articleList_loadMore_retryButton)) }
                                             }
                                         }
                                     } else if (hasMoreArticles) {
-                                        item(key = "loadMoreSpinner") {
+                                        item(key = "loadMoreSpinner", span = { GridItemSpan(maxLineSpan) }) {
                                             // Auch nachladen, wenn die Zeile nach einer Seite sichtbar bleibt
                                             // (z. B. weil Tag-Filter, Suche oder „Weiterlesen“ alle neuen Artikel ausblenden).
                                             LaunchedEffect(allLoaded.size, rawOffset) { viewModel.loadMore() }
@@ -521,22 +431,104 @@ fun ArticleListScreen(
                             }
                         }
                     }
+        }
+
+        Column(Modifier.align(Alignment.TopCenter)) {
+            AnimatedVisibility(
+                visible = showChrome || searchVisible,
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut(),
+            ) {
+                if (searchVisible) {
+                    ListSearchBar(query = searchQuery, onQueryChange = viewModel::setSearchQuery, onClose = ::closeSearch)
+                } else {
+                    ListTopChrome(
+                        selectedTagId = selectedTagId,
+                        showArchivedInTagView = showArchivedInTagView,
+                        excludedTagCount = excludedTagIds.size,
+                        isCardView = isCardView,
+                        tourAnchors = tourAnchors,
+                        onTagFilter = { showTagFilterSheet = true },
+                        onToggleArchivedInTagView = viewModel::toggleShowArchivedInTagView,
+                        onReminders = onRemindersClick,
+                        onSettings = onSettingsClick,
+                        onToggleCardView = { viewModel.setIsCardView(!isCardView) },
+                        onAppTour = { viewModel.setTourDone(false) },
+                        onSearch = { searchVisible = true },
+                        onAdd = { showAddSheet = true },
+                    )
                 }
             }
+            Column(Modifier.onSizeChanged { bannerHeightPx = it.height }) {
+                if (isOffline) {
+                    ListBanner(stringResource(R.string.android_articleList_offlineBanner), Icons.Filled.CloudOff)
+                }
+                error?.let { ListBanner(it, null, MaterialTheme.colorScheme.error) }
+            }
         }
-    }
 
-    // App-Tour beim ersten Start (und nach „App-Tour“ im Seitenmenü), wie in ArticleListView.swift.
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+        ) {
+            Box(Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 8.dp)) {
+                ScrollToTopButton(visibleListState, if (isCardView) cardColumns else 3)
+            }
+            SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) }
+            AnimatedVisibility(
+                visible = showDock,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+            ) {
+                ListDock(
+                    selectedFilter = selectedFilter,
+                    selectedTagId = selectedTagId,
+                    selectedTagName = selectedTagName,
+                    counts = counts,
+                    showFiles = supportsNextcloudOnly,
+                    accent = accent,
+                    onAccent = onAccent,
+                    onSelectFilter = viewModel::selectFilter,
+                    onClearTag = { viewModel.selectTag(null) },
+                    onTags = {
+                        viewModel.expandAncestorsOfSelectedTag()
+                        showTagSheet = true
+                    },
+                    modifier = Modifier.padding(bottom = 12.dp),
+                    dockModifier = Modifier.tourAnchor(tourAnchors, TourAnchor.DOCK),
+                )
+            }
+            if (ttsState.isActive) {
+                TtsMiniPlayer(
+                    state = ttsState,
+                    accentColor = accent,
+                    onOpen = { ttsState.articleId?.let(onArticleClick) },
+                    onTogglePlayPause = ttsViewModel::togglePlayPause,
+                    onStop = ttsViewModel::stop,
+                )
+            }
+        }
+
+    // App-Tour beim ersten Start (und nach „App-Tour“ im Zahnrad-Menü), wie in ArticleListView.swift.
     if (tourDone == false) {
+        val geniosViewModel: GeniosViewModel = hiltViewModel()
+        val geniosLibraries by geniosViewModel.libraries.collectAsState()
+        val geniosSelectedIds by geniosViewModel.selectedIds.collectAsState()
+        var showGeniosPicker by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { geniosViewModel.refresh() }
+        if (showGeniosPicker) {
+            GeniosLibraryPickerDialog(geniosViewModel, onDismiss = { showGeniosPicker = false })
+        }
         OnboardingTourOverlay(
+            showGenios = geniosLibraries.isNotEmpty(),
+            geniosLibraryNames = geniosLibraries.filter { it.id in geniosSelectedIds }.map { it.name },
+            onChooseGeniosLibrary = { showGeniosPicker = true },
+            onGeniosAsked = geniosViewModel::markAsked,
             anchors = tourAnchors,
             isCardView = isCardView,
             accentColorHex = accentColorHex,
-            showHandsFreeButton = readerHandsFreeButton,
             showComments = supportsNextcloudOnly,
-            onListDrawerVisibleChange = { open ->
-                scope.launch { if (open) drawerState.open() else drawerState.close() }
-            },
+            webUrl = viewModel.webUrl,
             onAccentColorChange = viewModel::setAccentColorHex,
             onAccentColorCommit = viewModel::syncAccentColorToServer,
             onFinish = { viewModel.setTourDone(true) },
@@ -562,6 +554,24 @@ fun ArticleListScreen(
 
     if (showAddSheet) {
         AddArticleSheet(onDismiss = { showAddSheet = false }, viewModel = viewModel)
+    }
+
+    if (showTagSheet) {
+        TagSheet(
+            tagTree = tagTree,
+            selectedTagId = selectedTagId,
+            expandedTagIds = expandedTagIds,
+            canMoveTags = supportsNextcloudOnly,
+            onSelectTag = { tagId ->
+                showTagSheet = false
+                viewModel.selectTag(tagId)
+            },
+            onSetTagExpanded = viewModel::setTagExpanded,
+            onRenameTag = { tag -> tagToRename = tag },
+            onMoveTag = { tag -> tagToMove = tag },
+            onDeleteTag = { tag -> tagToDelete = tag },
+            onDismiss = { showTagSheet = false },
+        )
     }
 
     if (showTagFilterSheet) {
@@ -627,6 +637,27 @@ fun ArticleListScreen(
     }
 }
 
+/** Platz, den die schwebenden Knöpfe oben bzw. das Dock unten über der Liste belegen. */
+private val TOP_CHROME_HEIGHT = 58.dp
+private val DOCK_HEIGHT = 76.dp
+private val TTS_PLAYER_HEIGHT = 68.dp
+
+/** Offline- bzw. Fehlerzeile unter den oberen Knöpfen. */
+@Composable
+private fun ListBanner(text: String, icon: ImageVector?, color: Color = Color.Unspecified) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
+    }
+}
+
 /** Filterabhängiger Leer-Zustand, wie `emptyView`/`emptyMessage` in ArticleListView.swift. */
 
 /**
@@ -636,8 +667,7 @@ fun ArticleListScreen(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ScrollToTopButton(listState: LazyListState?, isCardView: Boolean) {
-    val firstHiddenIndex = if (isCardView) 1 else 3
+private fun ScrollToTopButton(listState: LazyGridState?, firstHiddenIndex: Int) {
     val isFarDown by remember(listState, firstHiddenIndex) {
         derivedStateOf { listState != null && listState.firstVisibleItemIndex >= firstHiddenIndex }
     }
@@ -704,5 +734,23 @@ private fun EmptyState(
         OutlinedButton(onClick = onRefresh, modifier = Modifier.padding(top = 4.dp)) {
             Text(stringResource(R.string.articleList_emptyState_refreshButton))
         }
+    }
+}
+
+private const val SLIDE_IN_MILLIS = 400
+
+/** Lässt eine neue Karte von etwas weiter oben einblenden. */
+@Composable
+private fun Modifier.slideIn(active: Boolean, onDone: () -> Unit): Modifier {
+    val progress = remember { Animatable(if (active) 0f else 1f) }
+    LaunchedEffect(active) {
+        if (active) {
+            progress.animateTo(1f, tween(SLIDE_IN_MILLIS))
+            onDone()
+        }
+    }
+    return graphicsLayer {
+        alpha = progress.value
+        translationY = (progress.value - 1f) * 24.dp.toPx()
     }
 }

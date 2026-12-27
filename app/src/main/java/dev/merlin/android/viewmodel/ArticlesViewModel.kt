@@ -15,13 +15,14 @@ import dev.merlin.android.data.OfflineMutationQueue
 import dev.merlin.android.data.PdfCacheService
 import dev.merlin.android.data.PreferencesStore
 import dev.merlin.android.data.SettingsSyncQueue
+import dev.merlin.android.data.assertSupported
+import dev.merlin.android.data.createCheckedArticle
 import dev.merlin.android.data.userMessage
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.ArticleFilter
 import dev.merlin.android.models.Tag
 import dev.merlin.android.models.TagTree
 import dev.merlin.android.network.ArticleCounts
-import dev.merlin.android.network.CreateArticleRequest
 import dev.merlin.android.network.CreateTagRequest
 import dev.merlin.android.network.CredentialsStore
 import dev.merlin.android.network.MerlinApi
@@ -86,6 +87,7 @@ class ArticlesViewModel @Inject constructor(
     private val imageCacheService: ImageCacheService,
     private val pdfCacheService: PdfCacheService,
     private val offlineMutationQueue: OfflineMutationQueue,
+    private val offlineAudioStore: dev.merlin.android.tts.OfflineAudioStore,
     private val preferencesStore: PreferencesStore,
     /** Geteilter Coil-Loader mit [dev.merlin.android.data.RefererInterceptor] (siehe `ArticleReaderViewModel`) – für die Artikelbilder in [dev.merlin.android.ui.screens.ArticleCard]. */
     val imageLoader: ImageLoader,
@@ -95,6 +97,9 @@ class ArticlesViewModel @Inject constructor(
     private val settingsSyncQueue: SettingsSyncQueue,
 ) : ViewModel() {
 
+    /** Auf dem Gerät gespeicherte Vorlese-Audios (Zeichen in Karte und Liste). */
+    val offlineAudio = offlineAudioStore.state
+
     /**
      * Dateien-Tab und verschachtelte Tags (Verschieben, Unter-Tags anlegen) gibt es nur mit
      * merlin-nextcloud – der Standalone-Server kennt weder Datei-Einträge noch `parentId`.
@@ -102,10 +107,26 @@ class ArticlesViewModel @Inject constructor(
     val supportsNextcloudOnlyFeatures: Boolean
         get() = credentialsStore.supportsNextcloudOnlyFeatures
 
+    /**
+     * Web-Oberfläche des angemeldeten Servers (Tour-Schritt „Zusammenspiel“): bei Nextcloud die App
+     * unter `/index.php/apps/merlin/`, beim Standalone-Server die Startseite; null ohne Server.
+     */
+    val webUrl: String?
+        get() = credentialsStore.nextcloudUrl.takeIf { it.isNotBlank() }
+            ?.let { it + if (credentialsStore.supportsNextcloudOnlyFeatures) "/index.php/apps/merlin/" else "/" }
+
     // MARK: – State
 
     private val _articles = MutableStateFlow<List<Article>>(emptyList())
     val articles: StateFlow<List<Article>> = _articles.asStateFlow()
+
+    /** IDs, die eine Aktualisierung neu in die offene Ansicht gebracht hat; ihre Karten schieben sich ein. */
+    private val _slideInIds = MutableStateFlow<Set<Int>>(emptySet())
+    val slideInIds: StateFlow<Set<Int>> = _slideInIds.asStateFlow()
+
+    fun onSlidIn(id: Int) {
+        _slideInIds.value = _slideInIds.value - id
+    }
 
     private val _selectedFilter = MutableStateFlow(ArticleFilter.DEFAULT)
     val selectedFilter: StateFlow<ArticleFilter> = _selectedFilter.asStateFlow()
@@ -155,7 +176,8 @@ class ArticlesViewModel @Inject constructor(
     /** Blendet archivierte Artikel innerhalb der Einzel-Tag-Ansicht ein/aus (Äquivalent zu
      * iOS' `showArchivedInTagView`, siehe `ArticlesViewModel.swift`). Startzustand `true` wie
      * auf iOS und in merlin-nextcloud: ein Tag zeigt alle seine Artikel, archivierte sind in
-     * Zeile/Karte markiert und abgeblendet. Toggle über den Augen-Button in `ArticleListScreen.kt`. */
+     * Zeile/Karte markiert und abgeblendet. Umschalten über „Archivierte ausblenden“ im Zahnrad-Menü
+     * (`ListTopChrome`); die Wahl bleibt über Tag-Wechsel und Neustarts erhalten. */
     private val _showArchivedInTagView = MutableStateFlow(true)
     val showArchivedInTagView: StateFlow<Boolean> = _showArchivedInTagView.asStateFlow()
 
@@ -287,10 +309,6 @@ class ArticlesViewModel @Inject constructor(
         .map<Boolean, Boolean?> { it }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** Ob die Reader-Bottom-Bar den Freihand-Button zeigt (für den Demo-Reader der Tour). */
-    val readerHandsFreeButton: StateFlow<Boolean> = preferencesStore.readerHandsFreeButton
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
     fun setTourDone(value: Boolean) {
         viewModelScope.launch { preferencesStore.setTourDone(value) }
     }
@@ -379,7 +397,7 @@ class ArticlesViewModel @Inject constructor(
         // Server-Settings einmal pro App-Start ziehen ("Server gewinnt"), analog zum
         // `.task`-Block in iOS' `MerlinApp.swift`. Vorher wurde auf Android nirgends
         // `PreferencesStore.loadFromServer()` aufgerufen – Settings (u.a. Akzentfarbe,
-        // reportBackendUrl) liefen nur lokal→Server, nie Server→lokal.
+        // Uhrzeiten) liefen nur lokal→Server, nie Server→lokal.
         // Lokale Defaults zuerst lesen und erst DANN laden – iOS initialisiert `selectedFilter` &
         // Co. synchron aus dem lokalen Cache, bevor `ArticleListView` lädt. Vorher lief `load()`
         // hier parallel zum DataStore-Lesen und damit immer mit `ArticleFilter.DEFAULT` statt mit
@@ -388,6 +406,7 @@ class ArticlesViewModel @Inject constructor(
             _excludedTagIds.value = preferencesStore.excludedTagIds.first()
             _selectedFilter.value = preferencesStore.defaultFilter.first()
             _isCardView.value = preferencesStore.isCardView.first()
+            _showArchivedInTagView.value = !preferencesStore.hideArchivedInTagView.first()
             load()
         }
         // Server-Settings einmal pro App-Start ziehen ("Server gewinnt"), analog zum
@@ -515,6 +534,12 @@ class ArticlesViewModel @Inject constructor(
                     fetch.await()
                 }
                 if (generation != loadGeneration) return@launch
+                val known = _articles.value.map { it.id }.toSet()
+                _slideInIds.value = if (loadedViewKey == viewKey && known.isNotEmpty()) {
+                    page.articles.map { it.id }.filterNot { it in known }.toSet()
+                } else {
+                    emptySet()
+                }
                 _articles.value = page.articles
                 _isOffline.value = false
                 _rawOffset.value = page.rawCount
@@ -524,6 +549,7 @@ class ArticlesViewModel @Inject constructor(
                 prefetchImages(page.articles)
                 startProcessingListenerIfNeeded()
                 offlineMutationQueue.drain()
+                offlineAudioStore.reconcile()
             } catch (e: CancellationException) {
                 // Nur der Netzabruf wurde per "Offline starten" abgebrochen → wie Netzfehler behandeln.
                 // Wurde dagegen dieser Job selbst abgebrochen (neuer load()), wirft ensureActive weiter.
@@ -647,7 +673,6 @@ class ArticlesViewModel @Inject constructor(
         // Verlässt eine evtl. aktive Einzel-Tag-Ansicht (wie die Filterzeilen im iOS-Seitenmenü,
         // die `viewModel.selectedTagId = nil` vor dem Filterwechsel setzen).
         _selectedTagId.value = null
-        _showArchivedInTagView.value = true
         _selectedFilter.value = filter
         load()
     }
@@ -700,7 +725,7 @@ class ArticlesViewModel @Inject constructor(
         val newName = name.trim()
         if (newName.isEmpty() || newName == tag.name) return null
         if (_allTags.value.any { it.id != tag.id && it.name.equals(newName, ignoreCase = true) }) {
-            return context.getString(R.string.android_tags_error_nameExists)
+            return context.getString(R.string.navigationMenu_renameTag_nameExists)
         }
         val renamed = try {
             api.renameTag(tag.id, RenameTagRequest(newName))
@@ -756,13 +781,14 @@ class ArticlesViewModel @Inject constructor(
 
     fun selectTag(tagId: Int?) {
         _selectedTagId.value = tagId
-        _showArchivedInTagView.value = true // frischer Start pro Tag/Tag-Wechsel, wie iOS
         load()
     }
 
-    /** Toggle für den Augen-Button in der Einzel-Tag-Ansicht (siehe [showArchivedInTagView]). */
+    /** „Archivierte ausblenden“ in der Einzel-Tag-Ansicht (siehe [showArchivedInTagView]). */
     fun toggleShowArchivedInTagView() {
-        _showArchivedInTagView.value = !_showArchivedInTagView.value
+        val show = !_showArchivedInTagView.value
+        _showArchivedInTagView.value = show
+        viewModelScope.launch { preferencesStore.setHideArchivedInTagView(!show) }
         load()
     }
 
@@ -783,9 +809,12 @@ class ArticlesViewModel @Inject constructor(
         /** Eltern-Tag für neu angelegte Tags (verschachtelte Tags, nur merlin-nextcloud). */
         newTagParentId: Int? = null,
     ) {
+        // Vor dem Anlegen neuer Tags: eine nicht unterstützte Seite ändert nichts.
+        api.assertSupported(url)
         val resolvedIds = resolveTagIds(pendingTagNames, newTagParentId)
         val allIds = withParentOf(tagIds + resolvedIds, newTagParentId.takeIf { resolvedIds.isNotEmpty() })
-        val article = api.createArticle(CreateArticleRequest(url = url, tagIds = allIds.toList()))
+        val article = api.createCheckedArticle(url, allIds.toList())
+        _slideInIds.value = _slideInIds.value + article.id
         _articles.value = listOf(article) + _articles.value
         _counts.value = _counts.value.let { it.copy(pages = it.pages.copy(total = it.pages.total + 1)) }
         articleCacheService.upsert(article)

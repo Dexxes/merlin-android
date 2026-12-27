@@ -26,6 +26,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import dev.merlin.android.R
 
+private const val FADE_IN_MILLIS = 350
+
 /**
  * Äquivalent zu `CachedAsyncImage`/`NoImageView.swift` aus dem iOS-Original.
  * Anders als dort gibt es hier kein eigenes Disk-Cache-Lookup vor dem Laden –
@@ -49,6 +51,8 @@ fun ArticleThumbnail(
     cornerRadius: androidx.compose.ui.unit.Dp = 8.dp,
     /** PDF-Artikel haben nie ein Titelbild: der Platzhalter zeigt dann "PDF" statt des Logos. */
     isPdf: Boolean = false,
+    /** Bild sanft einblenden (Kartenansicht). Coil überspringt das bei Treffern im Speicher-Cache. */
+    crossfade: Boolean = false,
 ) {
     var loadFailed by remember(imageUrl) { mutableStateOf(false) }
 
@@ -59,8 +63,15 @@ fun ArticleThumbnail(
         contentAlignment = Alignment.Center,
     ) {
         if (!imageUrl.isNullOrEmpty() && !loadFailed) {
+            val context = LocalContext.current
+            val request = remember(context, imageUrl, crossfade) {
+                ImageRequest.Builder(context)
+                    .data(imageUrl)
+                    .crossfade(if (crossfade) FADE_IN_MILLIS else 0)
+                    .build()
+            }
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(imageUrl).build(),
+                model = request,
                 imageLoader = imageLoader,
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,

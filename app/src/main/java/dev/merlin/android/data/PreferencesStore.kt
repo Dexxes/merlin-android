@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.merlin.android.models.InlineMediaPosition
 import dev.merlin.android.models.ArticleFilter
 import dev.merlin.android.models.ProgressEdge
 import dev.merlin.android.models.ReminderTimes
@@ -52,7 +53,6 @@ class PreferencesStore @Inject constructor(
         val PROGRESS_EDGE = stringPreferencesKey("progress_edge")
         val LINE_HEIGHT = doublePreferencesKey("line_height")
         val ACCENT_PROGRESS_COLOR = stringPreferencesKey("accent_progress_color")
-        val READER_HANDS_FREE_BUTTON = booleanPreferencesKey("reader_hands_free_button")
         val READER_PAPER_TEXTURE = booleanPreferencesKey("reader_paper_texture")
         val READER_HANDS_FREE_SPEED = doublePreferencesKey("reader_hands_free_speed")
         val SAVE_PROGRESS = booleanPreferencesKey("save_progress")
@@ -60,6 +60,7 @@ class PreferencesStore @Inject constructor(
         val PREFETCH_WIFI_ONLY = booleanPreferencesKey("prefetch_images_wifi_only")
         val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
         val IS_CARD_VIEW = booleanPreferencesKey("is_card_view")
+        val HIDE_ARCHIVED_IN_TAG_VIEW = booleanPreferencesKey("hide_archived_in_tag_view")
         val REMINDER_EVENING = stringPreferencesKey("reminder_evening_time")
         val REMINDER_MORNING = stringPreferencesKey("reminder_morning_time")
         val REMINDER_WEEKEND = stringPreferencesKey("reminder_weekend_time")
@@ -68,8 +69,8 @@ class PreferencesStore @Inject constructor(
         val TOUR_DONE = booleanPreferencesKey("tour_done")
         val EXCLUDED_TAG_IDS = stringPreferencesKey("excluded_tag_ids")
         val EXPANDED_TAG_IDS = stringPreferencesKey("expanded_tag_ids")
-        val REPORT_BACKEND_URL = stringPreferencesKey("report_backend_url")
         val CACHE_RETENTION_DAYS = intPreferencesKey("cache_retention_days")
+        val OFFLINE_AUDIO_DAYS = intPreferencesKey("offline_audio_days")
         val NEEDS_SETTINGS_SYNC = booleanPreferencesKey("needs_settings_sync")
         val CACHED_COUNTS = stringPreferencesKey("cached_article_counts")
         val CACHED_TAGS = stringPreferencesKey("cached_tags")
@@ -133,11 +134,8 @@ class PreferencesStore @Inject constructor(
     val accentProgressColorHex: Flow<String> = dataStore.data.map { it[Keys.ACCENT_PROGRESS_COLOR] ?: "#FF3B30" }
     suspend fun setAccentProgressColorHex(value: String) = dataStore.edit { it[Keys.ACCENT_PROGRESS_COLOR] = value }
 
-    // Freihand-Lesemodus (Äquivalent zu `readerHandsFreeButton`/`readerHandsFreeSpeed` in iOS'
+    // Freihand-Lesemodus (Äquivalent zu `readerHandsFreeSpeed` in iOS'
     // PreferencesStore.swift). Wie unter iOS nur lokal, nicht mit dem Server gesynct.
-    /** Button für den Freihand-Lesemodus in der Reader-Bottom-Bar einblenden (Standard: an). */
-    val readerHandsFreeButton: Flow<Boolean> = dataStore.data.map { it[Keys.READER_HANDS_FREE_BUTTON] ?: true }
-    suspend fun setReaderHandsFreeButton(value: Boolean) = dataStore.edit { it[Keys.READER_HANDS_FREE_BUTTON] = value }
 
     /**
      * Papierstruktur als Reader-Hintergrund (`reader_paper_texture` in SETTINGS.md, Standard: an).
@@ -211,6 +209,10 @@ class PreferencesStore @Inject constructor(
      * vorhalten. Bewusst NICHT server-synchronisiert (wie [prefetchImagesOnWifiOnly])
      * – Speicherkapazität/-bedarf ist pro Gerät unterschiedlich. Default 30.
      */
+    /** Tage, die heruntergeladenes Vorlese-Audio bleibt: 0 = bis zum Archivieren, `null` = noch zu fragen. */
+    val offlineAudioDays: Flow<Int?> = dataStore.data.map { it[Keys.OFFLINE_AUDIO_DAYS] }
+    suspend fun setOfflineAudioDays(value: Int) = dataStore.edit { it[Keys.OFFLINE_AUDIO_DAYS] = value }
+
     val cacheRetentionDays: Flow<Int> = dataStore.data.map { it[Keys.CACHE_RETENTION_DAYS] ?: 30 }
     suspend fun setCacheRetentionDays(value: Int) = dataStore.edit { it[Keys.CACHE_RETENTION_DAYS] = value }
     /** Synchroner Snapshot für Aufrufer außerhalb von Compose (z. B. [ArticleCacheService]). */
@@ -224,6 +226,10 @@ class PreferencesStore @Inject constructor(
      */
     val isCardView: Flow<Boolean> = dataStore.data.map { it[Keys.IS_CARD_VIEW] ?: true }
     suspend fun setIsCardView(value: Boolean) = dataStore.edit { it[Keys.IS_CARD_VIEW] = value }
+
+    /** „Archivierte ausblenden“ in der Tag-Ansicht (Zahnrad-Menü), gilt für alle Tags. */
+    val hideArchivedInTagView: Flow<Boolean> = dataStore.data.map { it[Keys.HIDE_ARCHIVED_IN_TAG_VIEW] ?: false }
+    suspend fun setHideArchivedInTagView(value: Boolean) = dataStore.edit { it[Keys.HIDE_ARCHIVED_IN_TAG_VIEW] = value }
 
     /**
      * Äquivalent zu iOS' `merlin_tour_done`: App-Tour gesehen oder übersprungen. Lokal, nicht
@@ -283,9 +289,21 @@ class PreferencesStore @Inject constructor(
         it[progressTsKey(articleId)] = updatedAt
     }
 
+    // Stände der Player mitten im Text, je Artikel als JSON {Medien-URL: Stand}.
+    private fun inlineMediaKey(articleId: Int) = stringPreferencesKey("media_$articleId")
+
+    suspend fun savedInlineMediaPositions(articleId: Int): Map<String, InlineMediaPosition> =
+        dataStore.data.first()[inlineMediaKey(articleId)]
+            ?.let { runCatching { json.decodeFromString<Map<String, InlineMediaPosition>>(it) }.getOrNull() }
+            ?: emptyMap()
+
+    suspend fun saveInlineMediaPositions(articleId: Int, positions: Map<String, InlineMediaPosition>) = dataStore.edit {
+        it[inlineMediaKey(articleId)] = json.encodeToString(positions)
+    }
+
     suspend fun clearReadingPositions() = dataStore.edit { prefs ->
         val toRemove = prefs.asMap().keys.filter {
-            it.name.startsWith("pos_") || it.name.startsWith("pct_") || it.name.startsWith("pctts_")
+            it.name.startsWith("pos_") || it.name.startsWith("pct_") || it.name.startsWith("pctts_") || it.name.startsWith("media_")
         }
         toRemove.forEach { prefs.remove(it) }
     }
@@ -372,9 +390,6 @@ class PreferencesStore @Inject constructor(
             prefs[Keys.SAVE_PROGRESS] = settings.saveProgress == "1" || settings.saveProgress == "true"
             prefs[Keys.RESUME_ON_OPEN] = settings.resumeOnOpen == "1" || settings.resumeOnOpen == "true"
             if (settings.accentColor.isNotEmpty()) prefs[Keys.ACCENT_PROGRESS_COLOR] = settings.accentColor
-            // Server gewinnt explizit auch hier: ein leerer Wert (URL gelöscht) muss
-            // den lokalen Cache überschreiben, sonst bliebe ein veralteter Wert stehen.
-            prefs[Keys.REPORT_BACKEND_URL] = settings.reportBackendUrl
             prefs.applyReminderTimes(settings)
         }
     }
@@ -396,10 +411,6 @@ class PreferencesStore @Inject constructor(
             saveProgress = if (prefs[Keys.SAVE_PROGRESS] ?: true) "1" else "0",
             resumeOnOpen = if (prefs[Keys.RESUME_ON_OPEN] ?: true) "1" else "0",
             accentColor = prefs[Keys.ACCENT_PROGRESS_COLOR] ?: "#FF3B30",
-            // Ohne diesen Cache würde hier immer der Settings()-Klassendefault ""
-            // gesendet (encodeDefaults = true in NetworkModule.kt) und so die vom
-            // Web-UI gesetzte reportBackendUrl bei jedem Sync serverseitig leeren.
-            reportBackendUrl = prefs[Keys.REPORT_BACKEND_URL] ?: "",
             reminderEveningTime = prefs.reminderTimes().evening,
             reminderMorningTime = prefs.reminderTimes().morning,
             reminderWeekendTime = prefs.reminderTimes().weekend,

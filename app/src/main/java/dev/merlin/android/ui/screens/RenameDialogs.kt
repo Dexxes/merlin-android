@@ -151,7 +151,7 @@ fun RenameTagDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        title = { Text(stringResource(R.string.android_tags_renameTitle)) },
+        title = { Text(stringResource(R.string.navigationMenu_renameTag_title)) },
         text = {
             Column {
                 OutlinedTextField(

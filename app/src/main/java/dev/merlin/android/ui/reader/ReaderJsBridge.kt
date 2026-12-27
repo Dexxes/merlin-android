@@ -22,7 +22,7 @@ class ReaderJsBridge(
     private val onCreateHighlight: (HighlightCreate) -> Unit,
     /** Farbige Markierung angetippt: id und ihr Rechteck (CSS-px, wie [SelectionRect]). */
     private val onHighlightTap: (Int, SelectionRect?) -> Unit,
-    private val onImageTap: (index: Int, srcs: List<String>) -> Unit,
+    private val onImageTap: (index: Int, srcs: List<String>, captions: List<String>) -> Unit,
     private val onSelectionChanged: (SelectionRect?) -> Unit,
     private val onInfoPopover: (InfoPopover) -> Unit,
     /** Unterstrichene Kommentarstelle angetippt: Kommentare dieser Markierung (id, zitierter Text). */
@@ -33,6 +33,13 @@ class ReaderJsBridge(
     private val onOpenExternalLink: (String) -> Unit = {},
     /** Unterkante der Akzentfläche des Plakat-Headers in CSS-px ab Seitenanfang (siehe `layoutPoster` in `READER_JS`). */
     private val onPosterBottom: (Float) -> Unit = {},
+    /** Gemerkte Wiedergabeposition des Artikel-Videos in Sekunden. */
+    private val savedMediaPosition: () -> Double = { 0.0 },
+    /** Stand des Artikel-Videos (Sekunden, Länge, sofort senden). */
+    private val onMediaProgress: (Double, Double, Boolean) -> Unit = { _, _, _ -> },
+    /** Gemerkte Stelle (Sekunden) eines Players im Text, Schlüssel ist die Medien-URL. */
+    private val mediaPosition: (String) -> Double = { 0.0 },
+    private val onMediaPosition: (media: String, seconds: Double, duration: Double, flush: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
     @Serializable
     data class SelectionRect(val x: Float, val y: Float, val width: Float, val height: Float)
@@ -47,10 +54,19 @@ class ReaderJsBridge(
     data class InfoPopover(val label: String, val value: String, val x: Float, val y: Float, val width: Float, val height: Float)
 
     @Serializable
-    private data class ImageTapPayload(val index: Int, val srcs: List<String>)
+    private data class ImageTapPayload(val index: Int, val srcs: List<String>, val captions: List<String> = emptyList())
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** Synchron: das Skript springt direkt an die Stelle. */
+    @JavascriptInterface
+    fun mediaPosition(): Double = savedMediaPosition()
+
+    @JavascriptInterface
+    fun onMediaPosition(position: Double, duration: Double, flush: Boolean) {
+        mainHandler.post { onMediaProgress(position, duration, flush) }
+    }
 
     @JavascriptInterface
     fun onCreateHighlight(payloadJson: String) {
@@ -78,7 +94,7 @@ class ReaderJsBridge(
     @JavascriptInterface
     fun onImageTap(payloadJson: String) {
         val payload = runCatching { json.decodeFromString<ImageTapPayload>(payloadJson) }.getOrNull() ?: return
-        mainHandler.post { onImageTap.invoke(payload.index, payload.srcs) }
+        mainHandler.post { onImageTap.invoke(payload.index, payload.srcs, payload.captions) }
     }
 
     @JavascriptInterface
@@ -106,6 +122,16 @@ class ReaderJsBridge(
     fun onInfoPopover(payloadJson: String) {
         val payload = runCatching { json.decodeFromString<InfoPopover>(payloadJson) }.getOrNull() ?: return
         mainHandler.post { onInfoPopover.invoke(payload) }
+    }
+
+    /** Synchron: die Seite springt damit beim ersten Start an die gemerkte Stelle. */
+    @JavascriptInterface
+    fun mediaPosition(media: String): Double = mediaPosition.invoke(media)
+
+    @JavascriptInterface
+    fun onMediaPosition(media: String, seconds: Double, duration: Double, flush: Boolean) {
+        if (!media.startsWith("https://")) return
+        mainHandler.post { onMediaPosition.invoke(media, seconds, duration, flush) }
     }
 
     @JavascriptInterface

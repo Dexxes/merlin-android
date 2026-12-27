@@ -48,7 +48,7 @@ import dev.merlin.android.models.TagTree
  * sind (wie `inheritedHiddenIds` in `TagFilterSheet.swift`).
  *
  * Wie auf iOS schaltet ein Tap auf die ganze Zeile die Sichtbarkeit um. Die Auswahl eines
- * einzelnen Tags liegt im Seitenmenü ([ListDrawerContent]), nicht mehr hier.
+ * einzelnen Tags liegt in der Tag-Liste ([TagSheet]), nicht mehr hier.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

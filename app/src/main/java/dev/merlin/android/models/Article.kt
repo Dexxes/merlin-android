@@ -37,6 +37,10 @@ object FavoritedAtSerializer : KSerializer<String?> {
     }
 }
 
+/** Stand eines Players mitten im Artikeltext (Sekunden und Epoch-Millis des Schreibens). */
+@Serializable
+data class InlineMediaPosition(val position: Double = 0.0, val updatedAt: Long = 0L)
+
 /**
  * Äquivalent zu `Article.swift` (merlin-ios).
  *
@@ -82,6 +86,10 @@ data class Article(
     // + Default greift, kein Crash).
     val scrollProgress: Float = 0f,
     val scrollUpdatedAt: Long = 0L,
+    // Geräteübergreifende Wiedergabeposition des Videos in Sekunden (0 = von vorn) und der
+    // Zeitstempel dazu, siehe MediaPositionStore.
+    val mediaPosition: Double = 0.0,
+    val mediaUpdatedAt: Long = 0L,
     // Paywall-Hinweis (siehe PaywallWarningBanner/SiteCredentialsScreen): vom Server gesetzt,
     // wenn die Volltext-Extraktion an einer Paywall gescheitert ist und keine gültigen
     // Site-Credentials für die Domain vorlagen. `requiresLoginPage` ist nur gesetzt, wenn auch
@@ -98,6 +106,9 @@ data class Article(
     // den Offline-Cache geschrieben (der Login-Status des Nutzers kann sich ändern), siehe
     // `ArticleCacheService.upsert` – gleiche Begründung wie im iOS-Original (`Article.encode`).
     val supportBox: SupportBox? = null,
+    /** Stand je Player mitten im Text (Schlüssel: Medien-URL), nicht im Offline-Cache.
+     * null bei älteren Servern (merlin-nextcloud < 1.1.2). */
+    val inlineMediaPositions: Map<String, InlineMediaPosition>? = null,
 ) {
     /** true, sobald [favoritedAt] gesetzt ist – Bool-Convenience für bestehenden UI-Code. */
     val isFavorite: Boolean

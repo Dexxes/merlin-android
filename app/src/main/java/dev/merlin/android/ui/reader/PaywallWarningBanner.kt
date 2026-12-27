@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.merlin.android.R
+import dev.merlin.android.models.GeniosLink
+import dev.merlin.android.ui.genios.GeniosButton
 
 /**
  * Äquivalent zum Paywall-Hinweis-Banner in `ArticleReaderView.swift`: erscheint, sobald
@@ -40,6 +42,7 @@ fun PaywallWarningBanner(
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    geniosLinks: List<GeniosLink> = emptyList(),
 ) {
     Surface(
         modifier = modifier.fillMaxWidth().padding(12.dp),
@@ -75,6 +78,7 @@ fun PaywallWarningBanner(
                 OutlinedButton(onClick = onConnect) { Text(stringResource(R.string.articleReader_paywallBanner_connectButton)) }
                 TextButton(onClick = onRetry) { Text(stringResource(R.string.articleReader_paywallBanner_retryButton)) }
             }
+            GeniosButton(geniosLinks)
         }
     }
 }

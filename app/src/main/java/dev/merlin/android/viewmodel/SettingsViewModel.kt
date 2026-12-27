@@ -9,8 +9,10 @@ import dev.merlin.android.R
 import dev.merlin.android.auth.LoginFlowService
 import dev.merlin.android.auth.loginErrorMessage
 import dev.merlin.android.data.ArticleCacheService
+import dev.merlin.android.data.GeniosLibraryStore
 import dev.merlin.android.data.HighlightCacheService
 import dev.merlin.android.data.ImageCacheService
+import dev.merlin.android.data.MediaPositionStore
 import dev.merlin.android.data.PdfCacheService
 import dev.merlin.android.data.PreferencesStore
 import dev.merlin.android.data.ReminderService
@@ -53,12 +55,15 @@ class SettingsViewModel @Inject constructor(
     val preferencesStore: PreferencesStore,
     private val credentialsStore: CredentialsStore,
     private val api: MerlinApi,
+    private val geniosLibraryStore: GeniosLibraryStore,
+    private val offlineAudioStore: dev.merlin.android.tts.OfflineAudioStore,
     private val loginFlowService: LoginFlowService,
     private val articleCacheService: ArticleCacheService,
     private val imageCacheService: ImageCacheService,
     private val pdfCacheService: PdfCacheService,
     private val highlightCacheService: HighlightCacheService,
     private val settingsSyncQueue: SettingsSyncQueue,
+    private val mediaPositionStore: MediaPositionStore,
     private val reminderService: ReminderService,
 ) : ViewModel() {
 
@@ -165,10 +170,16 @@ class SettingsViewModel @Inject constructor(
      * auch die Browser-Session der Login-WebView gelöscht, damit beim nächsten Login
      * ein anderer Nextcloud-Nutzer gewählt werden kann.
      */
+    fun setOfflineAudioDays(days: Int) {
+        viewModelScope.launch { preferencesStore.setOfflineAudioDays(days) }
+    }
+
     fun logout() {
         cancelLogin()
         clearLoginWebSession()
         credentialsStore.clearCredentials()
+        geniosLibraryStore.clear()
+        offlineAudioStore.clear()
         viewModelScope.launch {
             preferencesStore.clearCachedListMeta()
             reminderService.removeAll()
@@ -259,6 +270,7 @@ class SettingsViewModel @Inject constructor(
     fun clearCache() {
         viewModelScope.launch {
             preferencesStore.clearReadingPositions()
+            mediaPositionStore.clear()
             preferencesStore.clearCachedListMeta()
             articleCacheService.clear()
             imageCacheService.clear()
@@ -266,6 +278,7 @@ class SettingsViewModel @Inject constructor(
             highlightCacheService.clear()
             reminderService.removeAll()
             credentialsStore.clearCredentials()
+            geniosLibraryStore.clear()
             refreshAccountInfo()
             _cacheCleared.value = true
         }

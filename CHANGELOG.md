@@ -11,6 +11,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Preparation for F-Droid: reproducible release builds, a GitHub Actions workflow
   that publishes the signed APK for `v*` tags, store metadata under `fastlane/`,
   and the AGPL `LICENSE` file (see `FDROID.md`).
+- Read aloud: a download button in the player saves the audio for offline
+  listening. The first download asks how long to keep it (until archived, 7 days
+  or a custom number of days); it can be changed in the settings. Archiving or
+  deleting an article always removes its audio.
+  The download shows its progress in percent. Cards and list rows mark
+  articles whose audio is on the device.
+- "Read from here": select a word (or tap a highlight) in an article and tap the
+  new button next to "Quote card" to have it read aloud from there. Needs a server
+  with the matching merlin-nextcloud change; older servers start at the beginning.
+
+### Changed
+- Reports go to your own Merlin server instead of an external report backend.
+  They are anonymous; by default the server passes them on to the Merlin
+  developers, and the report sheet says so. Needs the matching merlin-nextcloud or standalone server.
+- No more side menus, as on iOS: the article list has floating buttons at the top
+  (tag filter, reminders, settings, search, add) and a floating dock at the bottom
+  (text, video, audio, files, view menu, tags). The reader has a floating dock with
+  back, archive, share and "…", and a fan button in landscape on phones.
+- Hands-free reading now starts from the "…" menu; the button setting under
+  Appearance is gone.
+- The article list hides the Android navigation bar while you scroll down, as the
+  reader already does.
+
+### Added
+- Read aloud, as on iOS: "Read Aloud" in the reader's "…" menu plays the article
+  as spoken by the server's voice (Merlin server or merlin-nextcloud with the TTS
+  daemon). A small player sits at the reader's dock and, as a mini player, at the
+  bottom of the list. Playback continues with the screen off; the notification
+  offers play/pause and stop.
+- "Hide archived" as the first item of the gear menu while a tag is open. It
+  replaces the eye button there, and the choice is remembered.
+- Card view shows two columns in landscape, on phones and tablets.
+- The full-screen image viewer shows the image caption and credit. Long captions
+  are shortened; tap to read them in full. Tap the image to hide the caption
+  and the page counter. Status and navigation bar are hidden while viewing.
+- Sites Merlin cannot read are reported as soon as you save them (share sheet and
+  "+"), and no article is created. Needs the matching merlin-nextcloud or
+  standalone server.
+- "Search on Genios" button on articles that are behind a paywall, for newspapers
+  and magazines that public libraries offer through GENIOS, as on iOS and the web. It sits
+  centred below the title image and appears
+  once you tick a library you have a card for (under the subscription logins, or
+  in the app tour) and opens that library's search in the browser with the author
+  and the publication week; you sign in yourself. Not shown for sites where your
+  own subscription login works.
+- Videos remember their playback position and resume there, synced across
+  devices with the server (Merlin server 1.1.1 or newer), as on iOS and the
+  web. This covers the ARD/ZDF/3sat/Arte player, the lead video of an article
+  and YouTube when the video is the article. Every video, and audio with a cover,
+  now starts as cover plus play button, as on iOS; the player appears on tap
+  and "Resume at …" is shown below the button. "Save reading position" also controls this.
+- Audio players in the middle of an article (e.g. ARD Sounds episodes on ard.de)
+  show the episode cover, and every player remembers its own playback position,
+  synced across devices. Needs merlin-nextcloud 1.1.2.
 - Reminders when saving: the share sheet has a "Remind me" row with quick
   choices (this evening, tomorrow, weekend, next week, own date and time). The
   reader's reminder sheet offers the same choices, and their times are set in
