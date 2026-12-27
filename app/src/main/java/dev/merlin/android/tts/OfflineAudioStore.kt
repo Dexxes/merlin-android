@@ -175,8 +175,8 @@ class OfflineAudioStore @Inject constructor(
                 directory.mkdirs()
                 val temp = File(directory, "$articleId.tmp")
                 try {
-                    temp.outputStream().use { out -> response.body!!.byteStream().copyTo(out) }
-                    val expected = response.body!!.contentLength()
+                    temp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
+                    val expected = response.body.contentLength()
                     if (expected >= 0 && temp.length() != expected) throw IOException("incomplete download")
                     ensureActive()
                     // Die Aufbewahrungsdauer zählt ab dem Download.
