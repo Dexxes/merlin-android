@@ -48,17 +48,8 @@ class OnboardingViewModel @Inject constructor(
     /** Laufender Start+Polling-Vorgang, damit "Abbrechen" ihn wirklich beenden kann. */
     private var loginJob: Job? = null
 
-    /** Vorbelegung für die Backend-Auswahl in der UI (zuletzt gewählte Art, Default NEXTCLOUD). */
-    val initialBackendKind: CredentialsStore.BackendKind get() = credentialsStore.backendKind
-
-    /**
-     * Startet Login Flow v2: holt die Login-URL, pollt danach automatisch weiter.
-     * `backendKind` wird VOR dem Start gesetzt, da LoginFlowService.start() ihn
-     * liest, um zwischen Nextclouds `/index.php/login/v2` und merlin-servers
-     * `/login/v2` zu unterscheiden (siehe dortiger Kommentar).
-     */
-    fun startLogin(serverUrl: String, backendKind: CredentialsStore.BackendKind) {
-        credentialsStore.backendKind = backendKind
+    /** Startet Login Flow v2: erkennt den Servertyp, holt die Login-URL und pollt danach weiter. */
+    fun startLogin(serverUrl: String) {
         _error.value = null
         _isLoading.value = true
         loginJob?.cancel()

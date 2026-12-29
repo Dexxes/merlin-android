@@ -252,26 +252,6 @@ class ArticleReaderViewModel @Inject constructor(
         name?.let { withContext(Dispatchers.IO) { runCatching { InstalledFonts.family(it) }.getOrNull() } }
     }
 
-    /** Alle installierten Schriftfamilien für die Auswahl im Erscheinungsbild-Sheet (lazy geladen). */
-    suspend fun installedFontFamilies(): List<InstalledFontFamily> =
-        withContext(Dispatchers.IO) { runCatching { InstalledFonts.families() }.getOrDefault(emptyList()) }
-
-    /** Voreinstellung wählen – hebt eine gewählte installierte Schrift auf. */
-    fun selectPresetFont(font: ReaderFont) {
-        viewModelScope.launch {
-            preferencesStore.setReaderCustomFontFamily(null)
-            preferencesStore.setReaderFont(font)
-            syncAppearanceToServer()
-        }
-    }
-
-    /**
-     * Installierte Schrift wählen (`null` = zurück zur Voreinstellung). Nur lokal: der Server kennt
-     * weiter nur die Voreinstellung, daher kein [syncAppearanceToServer].
-     */
-    fun selectInstalledFont(family: String?) {
-        viewModelScope.launch { preferencesStore.setReaderCustomFontFamily(family) }
-    }
     val lineHeight: StateFlow<Double> = preferencesStore.lineHeight
         .stateIn(viewModelScope, SharingStarted.Eagerly, 1.6)
     val accentColorHex: StateFlow<String> = preferencesStore.accentProgressColorHex
@@ -287,13 +267,9 @@ class ArticleReaderViewModel @Inject constructor(
     }
 
 
-    /** Zitat-Tafel: Knopf an der Markierungsleiste zeigen (Schalter im Erscheinungsbild-Sheet). */
+    /** Zitat-Tafel: Knopf an der Markierungsleiste zeigen (Schalter siehe [AppearanceViewModel]). */
     val quoteMode: StateFlow<Boolean> = preferencesStore.readerQuoteMode
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
-    fun setQuoteMode(enabled: Boolean) {
-        viewModelScope.launch { preferencesStore.setReaderQuoteMode(enabled) }
-    }
 
     /** Gemerkte Gestaltung der Zitat-Tafel (Schrift, Farbe, Hintergrund, …). */
     val quotePrefs: StateFlow<QuotePrefs> = preferencesStore.readerQuotePrefs
@@ -323,10 +299,6 @@ class ArticleReaderViewModel @Inject constructor(
     val paperTexture: StateFlow<Boolean> = preferencesStore.readerPaperTexture
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
-    fun setPaperTexture(enabled: Boolean) {
-        viewModelScope.launch { preferencesStore.setReaderPaperTexture(enabled) }
-    }
-
     /** Fasst alle Appearance-Werte zusammen – ein Wechsel hier löst im Reader-Screen den vollen HTML-Rebuild aus. */
     val appearance: StateFlow<Appearance> = combine(
         combine(readerTheme, readerFont, readerFontSize, lineHeight, accentColorHex) { theme, font, fontSize, lineHeightValue, accent ->
@@ -351,30 +323,6 @@ class ArticleReaderViewModel @Inject constructor(
 
     init {
         load()
-    }
-
-    // MARK: – Appearance: Server-Sync
-
-    /**
-     * Pusht Theme/Font/Größe/Zeilenhöhe/Akzentfarbe/Fortschrittsbalken zum Server – Äquivalent zu
-     * iOS' `pushAppearanceToServer()` (ArticleReaderView.swift, aufgerufen in jedem `onChange`
-     * der Appearance-Bindings). Ohne diesen Aufruf blieb die Auswahl rein lokal: das nächste
-     * "Server gewinnt"-`loadFromServer()` (ArticlesViewModel.init/SettingsViewModel.init, jeweils
-     * bei App-Start) überschrieb sie beim nächsten Start wieder mit dem alten Serverstand – sichtbar
-     * z. B. als Reset von Dunkel zurück auf Hell nach Neustart der App. Ein echter
-     * Verbindungsfehler (`IOException`) markiert [SettingsSyncQueue] für einen späteren Retry,
-     * statt den Push wie zuvor stillschweigend zu verlieren (Äquivalent zu iOS'
-     * `SettingsSyncQueue.shared.markDirty()` in `pushAppearanceToServer()`).
-     */
-    suspend fun syncAppearanceToServer() {
-        try {
-            api.updateSettings(preferencesStore.toServerSettings())
-        } catch (e: Exception) {
-            if (e is IOException) {
-                settingsSyncQueue.markDirty()
-                settingsSyncQueue.scheduleRetry()
-            }
-        }
     }
 
     // MARK: – Load

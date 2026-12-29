@@ -320,7 +320,7 @@ class ArticlesViewModel @Inject constructor(
 
     /**
      * Schickt eine in der Tour geänderte Akzentfarbe einmal an den Server (wie
-     * `ArticleReaderViewModel.syncAppearanceToServer`), offline später über [SettingsSyncQueue].
+     * `AppearanceViewModel`), offline später über [SettingsSyncQueue].
      */
     fun syncAccentColorToServer() {
         viewModelScope.launch {

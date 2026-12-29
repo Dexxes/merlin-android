@@ -6,14 +6,14 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.merlin.android.R
-import dev.merlin.android.auth.LoginFlowService
-import dev.merlin.android.auth.loginErrorMessage
 import dev.merlin.android.data.ArticleCacheService
 import dev.merlin.android.data.GeniosLibraryStore
 import dev.merlin.android.data.HighlightCacheService
 import dev.merlin.android.data.ImageCacheService
 import dev.merlin.android.data.LocalStorageService
 import dev.merlin.android.data.MediaPositionStore
+import dev.merlin.android.data.MutationDao
+import dev.merlin.android.data.PendingHighlightMutationDao
 import dev.merlin.android.data.PdfCacheService
 import dev.merlin.android.data.PreferencesStore
 import dev.merlin.android.data.ReminderService
@@ -21,7 +21,6 @@ import dev.merlin.android.models.ReminderTimes
 import dev.merlin.android.data.SettingsSyncQueue
 import dev.merlin.android.data.userMessage
 import dev.merlin.android.models.ArticleFilter
-import dev.merlin.android.models.ProgressEdge
 import dev.merlin.android.network.CredentialsStore
 import dev.merlin.android.network.MerlinApi
 import dev.merlin.android.ui.components.clearLoginWebSession
@@ -33,16 +32,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Äquivalent zu `SettingsView.swift`: Account (Login/Logout), Verbindungstest,
- * App-Präferenzen mit Server-Sync, Cache leeren, Entwicklermodus, Versionsanzeige
- * (Letztere direkt in `SettingsScreen.kt` über `BuildConfig`, kein State hier nötig).
- *
- * Die Login-Logik ist hier bewusst aus [OnboardingViewModel] dupliziert statt es zu
- * injizieren (ViewModels sollten keine anderen ViewModels referenzieren) – beide
- * kapseln denselben [LoginFlowService], genau wie iOS' `OnboardingView` und
- * `SettingsView` jeweils ein eigenes `LoginFlowService`-`@StateObject` halten.
+ * Äquivalent zu `SettingsView.swift`: Konto (Verbindungstest, Abmelden), App-Präferenzen
+ * mit Server-Sync, Löschfrist, Cache und Speicherplatz. Angemeldet wird nur im
+ * `OnboardingScreen` – die Einstellungen sind ohne Konto gar nicht erreichbar.
  *
  * `preferencesStore` ist public, analog zum bestehenden `ArticleReaderViewModel.preferencesStore`-
  * Pattern (siehe `AppearanceSheet.kt`): die UI liest dessen reaktive `Flow`s direkt per
@@ -57,8 +52,6 @@ class SettingsViewModel @Inject constructor(
     private val credentialsStore: CredentialsStore,
     private val api: MerlinApi,
     private val geniosLibraryStore: GeniosLibraryStore,
-    private val offlineAudioStore: dev.merlin.android.tts.OfflineAudioStore,
-    private val loginFlowService: LoginFlowService,
     private val articleCacheService: ArticleCacheService,
     private val imageCacheService: ImageCacheService,
     private val pdfCacheService: PdfCacheService,
@@ -67,6 +60,8 @@ class SettingsViewModel @Inject constructor(
     private val mediaPositionStore: MediaPositionStore,
     private val reminderService: ReminderService,
     private val localStorageService: LocalStorageService,
+    private val mutationDao: MutationDao,
+    private val highlightMutationDao: PendingHighlightMutationDao,
 ) : ViewModel() {
 
     /** Äquivalent zu `SettingsView.TestResult` (Swift-Enum). */
@@ -75,33 +70,27 @@ class SettingsViewModel @Inject constructor(
         data class Failure(val message: String) : TestResult()
     }
 
-    private val _nextcloudUrl = MutableStateFlow(credentialsStore.nextcloudUrl)
-    val nextcloudUrl: StateFlow<String> = _nextcloudUrl.asStateFlow()
+    // Ändern sich nicht, solange der Screen offen ist (Anmelden geht nur im Onboarding).
+    val serverUrl: String = credentialsStore.nextcloudUrl
+    val username: String = credentialsStore.username
+    val isConfigured: Boolean get() = credentialsStore.isConfigured
 
-    private val _backendKind = MutableStateFlow(credentialsStore.backendKind)
-    val backendKind: StateFlow<CredentialsStore.BackendKind> = _backendKind.asStateFlow()
+    /** Dateien-Ansichten gibt es nur mit der Nextcloud-App. */
+    val supportsNextcloudOnlyFeatures: Boolean get() = credentialsStore.supportsNextcloudOnlyFeatures
 
-    private val _username = MutableStateFlow(credentialsStore.username)
-    val username: StateFlow<String> = _username.asStateFlow()
+    /** Löschfrist laut Server; `null` = noch nicht geladen oder Server ohne Löschfrist. */
+    data class Retention(
+        val days: Int,
+        val favoritesDays: Int,
+        val maxDays: Int,
+        val favoritesMaxDays: Int,
+    )
 
-    private val _isConfigured = MutableStateFlow(credentialsStore.isConfigured)
-    val isConfigured: StateFlow<Boolean> = _isConfigured.asStateFlow()
+    private val _retention = MutableStateFlow<Retention?>(null)
+    val retention: StateFlow<Retention?> = _retention.asStateFlow()
 
-    /** Deckt sowohl den `start()`-Request als auch die Poll-Phase ab (siehe `OnboardingViewModel`). */
-    private val _isLoginLoading = MutableStateFlow(false)
-    val isLoginLoading: StateFlow<Boolean> = _isLoginLoading.asStateFlow()
-
-    /** URL, die die UI per Custom Tabs öffnen soll, sobald sie sich ändert (siehe `OnboardingScreen`). */
-    val loginUrl: StateFlow<String?> = loginFlowService.loginUrl
-
-    private val _loginError = MutableStateFlow<String?>(null)
-    val loginError: StateFlow<String?> = _loginError.asStateFlow()
-
-    private val _loginSuccess = MutableStateFlow(false)
-    val loginSuccess: StateFlow<Boolean> = _loginSuccess.asStateFlow()
-
-    /** Laufender Start+Polling-Vorgang, damit "Abbrechen" ihn wirklich beenden kann. */
-    private var loginJob: Job? = null
+    private val _retentionSaveFailed = MutableStateFlow(false)
+    val retentionSaveFailed: StateFlow<Boolean> = _retentionSaveFailed.asStateFlow()
 
     private val _isTestingConnection = MutableStateFlow(false)
     val isTestingConnection: StateFlow<Boolean> = _isTestingConnection.asStateFlow()
@@ -156,71 +145,75 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             if (credentialsStore.isConfigured) {
                 runCatching { api.getSettings() }.getOrNull()?.let { preferencesStore.loadFromServer(it) }
+                loadRetention()
             }
         }
     }
 
-    /** UI ruft dies bei jeder Auswahländerung, damit LoginFlowService.start() bereits den richtigen Wert liest. */
-    fun setBackendKind(value: CredentialsStore.BackendKind) {
-        credentialsStore.backendKind = value
-        _backendKind.value = value
-    }
-
-    /** Startet Login Flow v2 (Äquivalent zu `SettingsView.startLoginFlow()`). */
-    fun startLogin(serverUrl: String) {
-        _loginError.value = null
-        _loginSuccess.value = false
-        _isLoginLoading.value = true
-        loginJob?.cancel()
-        loginJob = viewModelScope.launch {
-            try {
-                loginFlowService.start(serverUrl)
-                loginFlowService.pollForCredentials()
-                refreshAccountInfo()
-                loadStorageUsage()
-                _loginSuccess.value = true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _loginError.value = loginErrorMessage(context, e)
-            } finally {
-                // Ein abgelöster Vorgang darf den Ladezustand des neuen nicht zurücksetzen.
-                if (loginJob == null || loginJob === coroutineContext[Job]) _isLoginLoading.value = false
-            }
-        }
-    }
-
-    fun cancelLogin() {
-        // Polling-Coroutine wirklich beenden (iOS: `pollTask?.cancel()`), sonst
-        // pollt sie mit ihren lokalen Token-Kopien bis zum Timeout weiter.
-        loginJob?.cancel()
-        loginJob = null
-        loginFlowService.cancel()
-        _isLoginLoading.value = false
+    private suspend fun loadRetention() {
+        val raw = runCatching { api.getRawSettings() }.getOrNull() ?: return
+        fun int(key: String) = (raw[key] as? JsonPrimitive)?.content?.toIntOrNull()
+        // Ohne dieses Feld kennt der Server keine Löschfrist (wie `RetentionStore` auf iOS).
+        if (int("retentionEffectiveDays") == null) return
+        _retention.value = Retention(
+            days = int("retentionDays") ?: 0,
+            favoritesDays = int("retentionFavoritesDays") ?: 0,
+            maxDays = int("retentionMaxDays") ?: 0,
+            favoritesMaxDays = int("retentionFavoritesMaxDays") ?: 0,
+        )
     }
 
     /**
-     * Äquivalent zu `SettingsView.logout()`: wie auf iOS (`WKWebsiteDataStore`) wird
-     * auch die Browser-Session der Login-WebView gelöscht, damit beim nächsten Login
-     * ein anderer Nextcloud-Nutzer gewählt werden kann.
+     * Speichert nur online und nur den geänderten Wert, nie über [SettingsSyncQueue]: eine
+     * Frist löscht Daten, ein später nachgeschickter alter Stand darf keine neuere ersetzen.
      */
+    fun setRetentionDays(favorites: Boolean, days: Int) {
+        viewModelScope.launch {
+            _retentionSaveFailed.value = false
+            try {
+                val key = if (favorites) "retentionFavoritesDays" else "retentionDays"
+                api.updateRawSettings(mapOf(key to days.toString()))
+                loadRetention()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _retentionSaveFailed.value = true
+            }
+        }
+    }
+
     fun setOfflineAudioDays(days: Int) {
         viewModelScope.launch { preferencesStore.setOfflineAudioDays(days) }
     }
 
+    /**
+     * Äquivalent zu `SettingsView.logout()`: löscht alles, was zum angemeldeten Konto gehört,
+     * samt Browser-Session der Login-WebView, damit beim nächsten Login ein anderer
+     * Nutzer gewählt werden kann und nichts gegen ein anderes Konto abgespielt wird.
+     */
     fun logout() {
-        cancelLogin()
         clearLoginWebSession()
-        credentialsStore.clearCredentials()
-        geniosLibraryStore.clear()
-        offlineAudioStore.clear()
         viewModelScope.launch {
-            preferencesStore.clearCachedListMeta()
+            // Die Zugangsdaten zuletzt: sobald sie weg sind, verschwindet dieser Screen samt Scope.
+            preferencesStore.setNeedsSettingsSync(false)
             reminderService.removeAll()
+            mutationDao.clear()
+            highlightMutationDao.clear()
+            clearLocalContent()
+            geniosLibraryStore.clear()
+            credentialsStore.clearCredentials()
         }
-        refreshAccountInfo()
-        loadStorageUsage()
-        _testResult.value = null
+    }
+
+    /** Alles Zwischengespeicherte; offene Änderungen und Erinnerungen bleiben. */
+    private suspend fun clearLocalContent() {
+        preferencesStore.clearReadingPositions()
+        mediaPositionStore.clear()
+        preferencesStore.clearCachedListMeta()
+        articleCacheService.clear()
+        imageCacheService.clear()
+        pdfCacheService.clear()
+        highlightCacheService.clear()
     }
 
     /** Äquivalent zu `SettingsView.testConnection()`. */
@@ -248,11 +241,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setReminderTimes(value: ReminderTimes) = viewModelScope.launch {
         preferencesStore.setReminderTimes(value)
-        syncPreferences()
-    }
-
-    fun setProgressEdge(value: ProgressEdge) = viewModelScope.launch {
-        preferencesStore.setProgressEdge(value)
         syncPreferences()
     }
 
@@ -299,30 +287,14 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
-     * Äquivalent zu `SettingsView.clearCache()`: löscht alle Caches, Lesepositionen und
-     * Zugangsdaten – der Nutzer wird dadurch implizit ausgeloggt (`isConfigured` wird `false`).
+     * Leert den Zwischenspeicher. Die Anmeldung bleibt.
      */
     fun clearCache() {
         viewModelScope.launch {
-            preferencesStore.clearReadingPositions()
-            mediaPositionStore.clear()
-            preferencesStore.clearCachedListMeta()
-            articleCacheService.clear()
-            imageCacheService.clear()
-            pdfCacheService.clear()
-            highlightCacheService.clear()
-            reminderService.removeAll()
-            credentialsStore.clearCredentials()
-            geniosLibraryStore.clear()
-            refreshAccountInfo()
+            _cacheCleared.value = false
+            clearLocalContent()
             loadStorageUsage()
             _cacheCleared.value = true
         }
-    }
-
-    private fun refreshAccountInfo() {
-        _nextcloudUrl.value = credentialsStore.nextcloudUrl
-        _username.value = credentialsStore.username
-        _isConfigured.value = credentialsStore.isConfigured
     }
 }

@@ -8,12 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +24,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import dev.merlin.android.R
-import dev.merlin.android.network.CredentialsStore
 import dev.merlin.android.ui.components.LoginWebViewDialog
 import dev.merlin.android.viewmodel.OnboardingViewModel
 
@@ -38,7 +33,6 @@ import dev.merlin.android.viewmodel.OnboardingViewModel
  * App-eigenen WebView im Vollbild ([LoginWebViewDialog]) über Nextclouds Login Flow v2 –
  * Merlin bekommt App-Passwort/Username erst über das Polling-Ergebnis zurück, sieht das Nextcloud-Passwort also nie direkt.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(
     onLoginSuccess: () -> Unit,
@@ -48,7 +42,6 @@ fun OnboardingScreen(
     // wie `SettingsView.swift` auf iOS. Löscht der Nutzer das Schema, ergänzt
     // `LoginFlowService.normalizeBaseUrl` es wieder.
     var serverUrl by remember { mutableStateOf("https://") }
-    var backendKind by remember { mutableStateOf(viewModel.initialBackendKind) }
 
     val isLoading by viewModel.isLoading.collectAsState()
     val loginUrl by viewModel.loginUrl.collectAsState()
@@ -77,20 +70,6 @@ fun OnboardingScreen(
             style = MaterialTheme.typography.headlineSmall,
         )
 
-        // "Nextcloud" ist ein Eigenname und bleibt unübersetzt.
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-            SegmentedButton(
-                selected = backendKind == CredentialsStore.BackendKind.NEXTCLOUD,
-                onClick = { backendKind = CredentialsStore.BackendKind.NEXTCLOUD },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            ) { Text("Nextcloud") }
-            SegmentedButton(
-                selected = backendKind == CredentialsStore.BackendKind.STANDALONE,
-                onClick = { backendKind = CredentialsStore.BackendKind.STANDALONE },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            ) { Text(stringResource(R.string.settings_account_backendStandalone)) }
-        }
-
         OutlinedTextField(
             value = serverUrl,
             onValueChange = { serverUrl = it },
@@ -105,21 +84,13 @@ fun OnboardingScreen(
         )
 
         Button(
-            onClick = { viewModel.startLogin(serverUrl, backendKind) },
+            onClick = { viewModel.startLogin(serverUrl) },
             enabled = !isLoading && serverUrl.isNotBlank() && serverUrl.trim() != "https://",
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp),
         ) {
-            Text(
-                stringResource(
-                    if (backendKind == CredentialsStore.BackendKind.STANDALONE) {
-                        R.string.settings_account_loginButtonStandalone
-                    } else {
-                        R.string.settings_account_loginButton
-                    },
-                ),
-            )
+            Text(stringResource(R.string.common_login))
         }
 
         if (isLoading) {
