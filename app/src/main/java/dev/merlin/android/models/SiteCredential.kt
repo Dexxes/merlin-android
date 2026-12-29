@@ -32,7 +32,32 @@ data class SiteCredentialInfo(
 data class SiteCredentialsResponse(
     val credentials: List<SiteCredentialInfo> = emptyList(),
     val availableDomains: List<String> = emptyList(),
+    // Freigaben: fehlen bei Servern ohne Abo-Teilen.
+    val sharingEnabled: Boolean = false,
+    val shares: List<SiteShare> = emptyList(),
+    val sharedWithMe: List<IncomingSiteShare> = emptyList(),
 )
+
+/** Eigene Freigabe eines Abo-Logins; [name] ist der Anzeigename des Empfängers. */
+@Serializable
+data class SiteShare(
+    val id: Int,
+    val domain: String,
+    val name: String,
+)
+
+/** Freigabe, die ein anderes Konto mit diesem geteilt hat. */
+@Serializable
+data class IncomingSiteShare(
+    val id: Int,
+    val domain: String,
+    val owner: String,
+    val usable: Boolean = false,
+)
+
+/** Body für `POST /user/site-credentials/{domain}/shares`. */
+@Serializable
+data class SiteShareRequest(val recipient: String)
 
 /** Body für `PUT /user/site-credentials/{domain}`. */
 @Serializable

@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
@@ -53,10 +56,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import dev.merlin.android.R
+import dev.merlin.android.models.IncomingSiteShare
+import dev.merlin.android.models.SiteShare
 import dev.merlin.android.models.SiteCredentialInfo
 import dev.merlin.android.viewmodel.SiteCredentialsViewModel
 import kotlinx.coroutines.launch
@@ -85,8 +91,12 @@ fun SiteCredentialsScreen(
     val connectableDomains by viewModel.connectableDomains.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val sharingEnabled by viewModel.sharingEnabled.collectAsState()
+    val shares by viewModel.shares.collectAsState()
+    val sharedWithMe by viewModel.sharedWithMe.collectAsState()
 
     var editDomain by remember { mutableStateOf<String?>(null) }
+    var shareDomain by remember { mutableStateOf<String?>(null) }
 
     // Öffnet den Bearbeiten-Dialog für `preselectedDomain` beim ersten Betreten (nur einmal,
     // nicht bei jeder Recomposition – daher `Unit` als Key statt `preselectedDomain`).
@@ -113,7 +123,7 @@ fun SiteCredentialsScreen(
                 isLoading && credentials.isEmpty() && connectableDomains.isEmpty() -> {
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
-                credentials.isEmpty() && connectableDomains.isEmpty() -> {
+                credentials.isEmpty() && connectableDomains.isEmpty() && sharedWithMe.isEmpty() -> {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         EmptySiteCredentialsState(modifier = Modifier.align(Alignment.CenterHorizontally))
                         GeniosSection(geniosViewModel, Modifier.padding(16.dp))
@@ -144,12 +154,27 @@ fun SiteCredentialsScreen(
                                     credential = credential,
                                     onEdit = { editDomain = credential.domain },
                                     onDelete = { viewModel.delete(credential.domain) },
+                                    shares = shares.filter { it.domain == credential.domain },
+                                    onShare = if (sharingEnabled) {
+                                        { shareDomain = credential.domain }
+                                    } else {
+                                        null
+                                    },
+                                    onRemoveShare = { viewModel.removeShare(it) },
                                 )
+                            }
+                        }
+                        if (sharedWithMe.isNotEmpty()) {
+                            item {
+                                SectionHeader(stringResource(R.string.siteCredentials_sharing_sharedWithMeSection), modifier = Modifier.padding(top = if (credentials.isNotEmpty()) 8.dp else 0.dp))
+                            }
+                            items(sharedWithMe, key = { "shared-${it.id}" }) { share ->
+                                IncomingShareRow(share = share, onRemove = { viewModel.removeShare(share.id) })
                             }
                         }
                         if (connectableDomains.isNotEmpty()) {
                             item {
-                                SectionHeader(stringResource(R.string.siteCredentials_addSection), modifier = Modifier.padding(top = if (credentials.isNotEmpty()) 8.dp else 0.dp))
+                                SectionHeader(stringResource(R.string.siteCredentials_addSection), modifier = Modifier.padding(top = if (credentials.isNotEmpty() || sharedWithMe.isNotEmpty()) 8.dp else 0.dp))
                             }
                             items(connectableDomains, key = { it }) { domain ->
                                 ConnectableDomainRow(domain = domain, onClick = { editDomain = domain })
@@ -164,6 +189,14 @@ fun SiteCredentialsScreen(
         }
     }
 
+    shareDomain?.let { domain ->
+        SiteShareDialog(
+            domain = domain,
+            onDismiss = { shareDomain = null },
+            onShare = { recipient -> viewModel.share(domain, recipient) },
+        )
+    }
+
     editDomain?.let { domain ->
         SiteCredentialEditDialog(
             domain = domain,
@@ -175,6 +208,104 @@ fun SiteCredentialsScreen(
             onSave = { username, password -> viewModel.save(domain, username, password) },
         )
     }
+}
+
+@Composable
+private fun IncomingShareRow(share: IncomingSiteShare, onRemove: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(share.domain, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(
+                        if (share.usable) {
+                            R.string.siteCredentials_sharing_sharedBy
+                        } else {
+                            R.string.siteCredentials_sharing_sharedByUnusable
+                        },
+                        share.owner,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (share.usable) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFFF9800),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            IconButton(onClick = onRemove) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.siteCredentials_sharing_remove))
+            }
+        }
+    }
+}
+
+/** Dialog: Abo-Login einer Domain mit einem anderen Konto teilen. */
+@Composable
+private fun SiteShareDialog(
+    domain: String,
+    onDismiss: () -> Unit,
+    onShare: suspend (recipient: String) -> String?,
+) {
+    var recipient by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(domain) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                OutlinedTextField(
+                    value = recipient,
+                    onValueChange = { recipient = it; error = null },
+                    label = { Text(stringResource(R.string.siteCredentials_sharing_recipientPlaceholder)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    enabled = !isSaving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    stringResource(R.string.siteCredentials_sharing_hint),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    isSaving = true
+                    scope.launch {
+                        error = onShare(recipient)
+                        isSaving = false
+                        if (error == null) onDismiss()
+                    }
+                },
+                enabled = !isSaving && recipient.isNotBlank(),
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.siteCredentials_sharing_share))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSaving) { Text(stringResource(R.string.common_close)) }
+        },
+    )
 }
 
 @Composable
@@ -218,6 +349,9 @@ private fun ConnectedSiteCredentialRow(
     credential: SiteCredentialInfo,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    shares: List<SiteShare>,
+    onShare: (() -> Unit)?,
+    onRemoveShare: (Int) -> Unit,
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
@@ -260,26 +394,49 @@ private fun ConnectedSiteCredentialRow(
             color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(credential.domain, style = MaterialTheme.typography.bodyMedium)
-                    val (statusLabelRes, statusColor) = statusLabelAndColor(credential.statusEnum)
-                    val statusLabel = stringResource(statusLabelRes)
-                    Text(
-                        statusLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = statusColor,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(credential.domain, style = MaterialTheme.typography.bodyMedium)
+                        val (statusLabelRes, statusColor) = statusLabelAndColor(credential.statusEnum)
+                        val statusLabel = stringResource(statusLabelRes)
+                        Text(
+                            statusLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = statusColor,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    onShare?.let {
+                        IconButton(onClick = it) {
+                            Icon(Icons.Filled.PersonAdd, contentDescription = stringResource(R.string.siteCredentials_sharing_share))
+                        }
+                    }
+                    IconButton(onClick = onEdit) {
+                        Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.android_siteCredentials_edit))
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.android_common_remove))
+                    }
                 }
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.android_siteCredentials_edit))
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.android_common_remove))
+                shares.forEach { share ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.siteCredentials_sharing_sharedWith, share.name),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { onRemoveShare(share.id) }) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.siteCredentials_sharing_stopSharing))
+                        }
+                    }
                 }
             }
         }

@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - The settings show how much storage Merlin uses on the server and on the device,
   including downloaded read-aloud audio (like iOS).
+- Share a subscription login with other accounts on your server (username or
+  e-mail address), and remove logins shared with you. Needs a server with
+  subscription sharing.
 - Preparation for F-Droid: reproducible release builds, a GitHub Actions workflow
   that publishes the signed APK for `v*` tags, store metadata under `fastlane/`,
   and the AGPL `LICENSE` file (see `FDROID.md`).
