@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Settings are a short overview with subpages; every row shows the current state.
+- Merlin detects by itself whether the server is the Nextcloud app or the standalone
+  server; the choice at sign-in is gone. Servers without `/api/capabilities` are rejected.
+- "Clear cache" no longer signs you out. Signing out now removes the saved articles,
+  highlights and pending changes from the device (like iOS).
+
 ### Added
+- Retention period for archived articles and favorites in the settings (like iOS and web).
+- Appearance options (theme, font, size, line spacing, accent color) also in the settings.
 - The settings show how much storage Merlin uses on the server and on the device,
   including downloaded read-aloud audio (like iOS).
 - Share a subscription login with other accounts on your server (username or

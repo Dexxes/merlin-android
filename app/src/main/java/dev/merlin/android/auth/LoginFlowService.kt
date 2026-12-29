@@ -4,6 +4,7 @@ import android.content.Context
 import dev.merlin.android.R
 import dev.merlin.android.network.CredentialsStore
 import dev.merlin.android.network.HttpsUrls
+import dev.merlin.android.network.ServerDetection
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,7 @@ class LoginFlowService @Inject constructor(
 ) {
     sealed class LoginFlowException(message: String) : Exception(message) {
         data object InvalidServerUrl : LoginFlowException("Invalid server URL")
+        data object NoMerlinServer : LoginFlowException("No Merlin server found")
         data class ServerError(val msg: String) : LoginFlowException(msg)
         data object Timeout : LoginFlowException("Login timed out. Please try again.")
     }
@@ -76,10 +78,15 @@ class LoginFlowService @Inject constructor(
         try {
             val base = normalizeBaseUrl(serverUrl)
 
+            // Servertyp selbst erkennen; er bestimmt Start-URL und API-Präfix.
+            val kind = ServerDetection.detect(base, ::fetchOrNull) ?: throw LoginFlowException.NoMerlinServer
+            coroutineContext.ensureActive()
+            credentialsStore.backendKind = kind
+
             // merlin-server bildet Nextclouds Login-Flow-v2-JSON identisch nach
             // (siehe merlin-server/src/Controller/LoginFlowController.php) - nur
             // die Start-URL unterscheidet sich, Polling/Parsing bleibt unverändert.
-            val path = if (credentialsStore.backendKind == CredentialsStore.BackendKind.STANDALONE) {
+            val path = if (kind == CredentialsStore.BackendKind.STANDALONE) {
                 "/login/v2"
             } else {
                 "/index.php/login/v2"
@@ -114,6 +121,17 @@ class LoginFlowService @Inject constructor(
             }
         } finally {
             _isLoading.value = false
+        }
+    }
+
+    private fun fetchOrNull(url: String): String? {
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", USER_AGENT)
+            .build()
+        return httpClient.newCall(request).execute().use {
+            if (it.isSuccessful) it.body?.string() else null
         }
     }
 
@@ -196,6 +214,7 @@ class LoginFlowService @Inject constructor(
  */
 fun loginErrorMessage(context: Context, e: Exception): String = when (e) {
     LoginFlowService.LoginFlowException.InvalidServerUrl -> context.getString(R.string.android_login_error_invalidServerUrl)
+    LoginFlowService.LoginFlowException.NoMerlinServer -> context.getString(R.string.android_login_error_noMerlinServer)
     LoginFlowService.LoginFlowException.Timeout -> context.getString(R.string.android_login_error_timeout)
     else -> e.message ?: context.getString(R.string.android_login_error_failed)
 }

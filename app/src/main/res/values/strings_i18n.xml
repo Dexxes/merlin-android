@@ -52,6 +52,7 @@
     <string name="android_localeTag">"en"</string>
     <string name="android_login_error_failed">"Login failed"</string>
     <string name="android_login_error_invalidServerUrl">"Invalid server URL"</string>
+    <string name="android_login_error_noMerlinServer">"No Merlin server found at this address."</string>
     <string name="android_login_error_timeout">"Login timed out. Please try again."</string>
     <string name="android_onboarding_navigationMenu_body">"Use the dock at the bottom to switch between text, video, audio and files, choose a view and open your tags. Filters, reminders, settings and search are at the top."</string>
     <string name="android_onboarding_readerMenu_body">"Under “…” in the dock: add to favorites, find in the article, read aloud, read hands-free, edit tags, set reminders, and more. Next to it are back, archive and share."</string>
@@ -71,7 +72,19 @@
     <string name="android_reminders_exactAlarm_title">"Remind on time"</string>
     <string name="android_settings_account_connectHeadline">"Connect to Merlin"</string>
     <string name="android_settings_account_loggedInAs">"Logged in as %1$s"</string>
+    <string name="android_settings_cache_dialogMessage">"Cached articles, images, downloaded audio and reading positions are removed from this device. You stay signed in."</string>
+    <string name="android_settings_cache_footer">"Removes cached articles, images and reading positions from this device. You stay signed in."</string>
+    <string name="android_settings_display">"Appearance"</string>
+    <string name="android_settings_downloads">"Downloads"</string>
+    <string name="android_settings_library">"Library"</string>
+    <string name="android_settings_offline">"Offline &amp; storage"</string>
     <string name="android_settings_paywall_manageButton">"Manage site credentials"</string>
+    <string name="android_settings_paywallSummary">"Subscription logins and library card"</string>
+    <string name="android_settings_reading">"Reading"</string>
+    <string name="android_settings_readingFooter">"Appearance and progress are synced with your account."</string>
+    <string name="android_settings_readingProgress">"Reading progress"</string>
+    <string name="android_settings_retentionSummary">"Retention period: %1$s"</string>
+    <string name="android_settings_startSummary">"Start: %1$s"</string>
     <string name="android_settings_testConnection_failed">"Connection failed"</string>
     <string name="android_settings_testConnection_success">"Connection successful!"</string>
     <string name="android_share_defaultFileName">"File"</string>

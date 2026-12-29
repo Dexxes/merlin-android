@@ -1087,7 +1087,7 @@ fun ArticleReaderScreen(
     }
 
     if (showAppearanceSheet) {
-        AppearanceSheet(onDismiss = { showAppearanceSheet = false }, viewModel = viewModel)
+        AppearanceSheet(onDismiss = { showAppearanceSheet = false })
     }
 
     if (showReminderSheet) {

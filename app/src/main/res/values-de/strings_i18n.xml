@@ -52,6 +52,7 @@
     <string name="android_localeTag">"de"</string>
     <string name="android_login_error_failed">"Login fehlgeschlagen"</string>
     <string name="android_login_error_invalidServerUrl">"Ungültige Server-URL"</string>
+    <string name="android_login_error_noMerlinServer">"Unter dieser Adresse wurde kein Merlin-Server gefunden."</string>
     <string name="android_login_error_timeout">"Zeitüberschreitung bei der Anmeldung. Bitte versuche es erneut."</string>
     <string name="android_onboarding_navigationMenu_body">"Im Dock unten wechselst du zwischen Text, Video, Audio und Dateien, wählst die Ansicht und öffnest deine Tags. Oben findest du Filter, Erinnerungen, Einstellungen und die Suche."</string>
     <string name="android_onboarding_readerMenu_body">"Unter „…“ im Dock: favorisieren, im Artikel suchen, vorlesen lassen, freihändig lesen, Tags bearbeiten, Erinnerungen setzen und mehr. Daneben liegen Zurück, Archivieren und Teilen."</string>
@@ -71,7 +72,19 @@
     <string name="android_reminders_exactAlarm_title">"Pünktlich erinnern"</string>
     <string name="android_settings_account_connectHeadline">"Mit Merlin verbinden"</string>
     <string name="android_settings_account_loggedInAs">"Angemeldet als %1$s"</string>
+    <string name="android_settings_cache_dialogMessage">"Zwischengespeicherte Artikel, Bilder, heruntergeladene Audios und Lesepositionen werden von diesem Gerät entfernt. Du bleibst angemeldet."</string>
+    <string name="android_settings_cache_footer">"Entfernt zwischengespeicherte Artikel, Bilder und Lesepositionen von diesem Gerät. Du bleibst angemeldet."</string>
+    <string name="android_settings_display">"Darstellung"</string>
+    <string name="android_settings_downloads">"Herunterladen"</string>
+    <string name="android_settings_library">"Bibliothek"</string>
+    <string name="android_settings_offline">"Offline &amp; Speicher"</string>
     <string name="android_settings_paywall_manageButton">"Zugangsdaten für Websites verwalten"</string>
+    <string name="android_settings_paywallSummary">"Abo-Logins und Bibliotheksausweis"</string>
+    <string name="android_settings_reading">"Lesen"</string>
+    <string name="android_settings_readingFooter">"Darstellung und Fortschrittsanzeige werden mit deinem Konto synchronisiert."</string>
+    <string name="android_settings_readingProgress">"Lesefortschritt"</string>
+    <string name="android_settings_retentionSummary">"Löschfrist: %1$s"</string>
+    <string name="android_settings_startSummary">"Start: %1$s"</string>
     <string name="android_settings_testConnection_failed">"Verbindung fehlgeschlagen"</string>
     <string name="android_settings_testConnection_success">"Verbindung erfolgreich!"</string>
     <string name="android_share_defaultFileName">"Datei"</string>

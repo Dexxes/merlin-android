@@ -1,43 +1,48 @@
 package dev.merlin.android.ui.screens
 
-import dev.merlin.android.ui.components.AudioRetentionDialog
 import android.text.format.Formatter
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.Alignment
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.selection.selectable
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,35 +52,50 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import dev.merlin.android.BuildConfig
 import dev.merlin.android.R
-import dev.merlin.android.models.ReminderTimes
-import dev.merlin.android.ui.components.ReminderTimePickerDialog
-import dev.merlin.android.ui.components.combineTimeKeepDate
-import dev.merlin.android.ui.components.formatReminderTime
-import dev.merlin.android.ui.components.LoginWebViewDialog
 import dev.merlin.android.models.ArticleFilter
 import dev.merlin.android.models.ContentGroup
 import dev.merlin.android.models.ProgressEdge
-import dev.merlin.android.network.CredentialsStore
+import dev.merlin.android.models.ReminderTimes
+import dev.merlin.android.ui.components.AudioRetentionDialog
+import dev.merlin.android.ui.components.ReminderTimePickerDialog
+import dev.merlin.android.ui.components.combineTimeKeepDate
+import dev.merlin.android.ui.components.formatReminderTime
+import dev.merlin.android.ui.reader.PaperAndQuoteControls
+import dev.merlin.android.ui.reader.ProgressBarControls
+import dev.merlin.android.ui.reader.TypographyControls
+import dev.merlin.android.ui.reader.fontLabel
+import dev.merlin.android.ui.reader.themeLabel
+import dev.merlin.android.viewmodel.AppearanceViewModel
 import dev.merlin.android.viewmodel.SettingsViewModel
 
+/** Unterseiten der Einstellungen; „Zugangsdaten für Websites“ ist ein eigener Screen. */
+private enum class SettingsPage(@StringRes val title: Int, val icon: ImageVector) {
+    ACCOUNT(R.string.settings_account_sectionHeader, Icons.Filled.Info),
+    READING(R.string.android_settings_reading, Icons.Filled.FormatSize),
+    LIBRARY(R.string.android_settings_library, Icons.AutoMirrored.Filled.LibraryBooks),
+    REMINDERS(R.string.reminders_settings_title, Icons.Filled.Notifications),
+    OFFLINE(R.string.android_settings_offline, Icons.Filled.DownloadForOffline),
+    ABOUT(R.string.settings_about_sectionHeader, Icons.Filled.Info),
+}
+
 /**
- * Äquivalent zu `SettingsView.swift`: Account (Login/Logout per Nextcloud Login Flow v2),
- * Verbindungstest, App-Präferenzen (mit Server-Sync), Cache, Über, Entwickler.
- *
- * Statt iOS' `Form`/`Section`-Liste mit Sheet-Präsentation ein einfaches gescrolltes
- * `Column` in einem eigenen `Scaffold` mit Zurück-Pfeil (eigene Navigation-Route statt
- * `.sheet`+`dismiss()`, analog zu `RemindersScreen`). Nach Logout oder Cache leeren zeigt
- * `MainActivity` automatisch den `OnboardingScreen`, da sie `CredentialsStore.isConfiguredFlow`
- * beobachtet.
+ * Äquivalent zu `SettingsView.swift`, aber als kurze Übersicht mit Unterseiten: jede Zeile
+ * zeigt den aktuellen Stand. Nach dem Abmelden zeigt `MainActivity` den `OnboardingScreen`,
+ * da sie `CredentialsStore.isConfiguredFlow` beobachtet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,421 +103,503 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onSiteCredentialsClick: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    appearanceViewModel: AppearanceViewModel = hiltViewModel(),
 ) {
-
-    val nextcloudUrl by viewModel.nextcloudUrl.collectAsState()
-    val backendKind by viewModel.backendKind.collectAsState()
-    val username by viewModel.username.collectAsState()
-    val isConfigured by viewModel.isConfigured.collectAsState()
-    val isLoginLoading by viewModel.isLoginLoading.collectAsState()
-    val loginUrl by viewModel.loginUrl.collectAsState()
-    val loginError by viewModel.loginError.collectAsState()
-    val loginSuccess by viewModel.loginSuccess.collectAsState()
-    val isTestingConnection by viewModel.isTestingConnection.collectAsState()
-    val testResult by viewModel.testResult.collectAsState()
-    val cacheCleared by viewModel.cacheCleared.collectAsState()
-    val serverStorageBytes by viewModel.serverStorageBytes.collectAsState()
-    val serverStorageError by viewModel.serverStorageError.collectAsState()
-    val localStorageBytes by viewModel.localStorageBytes.collectAsState()
-
-    val defaultFilter by viewModel.preferencesStore.defaultFilter.collectAsState(initial = ArticleFilter.DEFAULT)
-    val progressEdge by viewModel.preferencesStore.progressEdge.collectAsState(initial = ProgressEdge.LEFT)
-    val saveProgress by viewModel.preferencesStore.saveProgress.collectAsState(initial = true)
-    val resumeOnOpen by viewModel.preferencesStore.resumeOnOpen.collectAsState(initial = true)
-    val prefetchWifiOnly by viewModel.preferencesStore.prefetchImagesOnWifiOnly.collectAsState(initial = true)
-    val cacheRetentionDays by viewModel.preferencesStore.cacheRetentionDays.collectAsState(initial = 30)
-    val offlineAudioDays by viewModel.preferencesStore.offlineAudioDays.collectAsState(initial = null)
-    var askOfflineAudioDays by remember { mutableStateOf(false) }
-    val developerMode by viewModel.preferencesStore.developerMode.collectAsState(initial = false)
-
-    val reminderTimes by viewModel.preferencesStore.reminderTimes.collectAsState(initial = ReminderTimes())
-    var serverUrlInput by remember(nextcloudUrl) { mutableStateOf(nextcloudUrl.ifEmpty { "https://" }) }
-    var showLogoutConfirm by remember { mutableStateOf(false) }
-    var showClearCacheConfirm by remember { mutableStateOf(false) }
-
-    // Sobald der Server eine Login-URL liefert, die Login-Seite im Vollbild öffnen (siehe `OnboardingScreen`).
-    loginUrl?.let { url ->
-        LoginWebViewDialog(url = url, onCancel = { viewModel.cancelLogin() })
-    }
+    // Überlebt Drehen und den Abstecher zu den Website-Zugangsdaten.
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    BackHandler(enabled = page != null) { page = null }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.common_settings)) },
+                title = { Text(stringResource(page?.title ?: R.string.common_settings)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
+                    IconButton(onClick = { if (page == null) onBack() else page = null }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
             )
         },
     ) { padding ->
+        // Eigener Scrollstand je Seite, sonst öffnete eine Unterseite mitten im Inhalt.
+        val scroll = remember(page) { ScrollState(0) }
         Column(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // MARK: – Nextcloud-Konto
-            SectionHeader(stringResource(R.string.settings_account_sectionHeader))
-            // "Nextcloud" ist ein Eigenname und bleibt unübersetzt.
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = backendKind == CredentialsStore.BackendKind.NEXTCLOUD,
-                    onClick = { viewModel.setBackendKind(CredentialsStore.BackendKind.NEXTCLOUD) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    enabled = !isLoginLoading,
-                ) { Text("Nextcloud") }
-                SegmentedButton(
-                    selected = backendKind == CredentialsStore.BackendKind.STANDALONE,
-                    onClick = { viewModel.setBackendKind(CredentialsStore.BackendKind.STANDALONE) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    enabled = !isLoginLoading,
-                ) { Text(stringResource(R.string.settings_account_backendStandalone)) }
+            when (page) {
+                null -> Overview(viewModel, appearanceViewModel, onOpen = { page = it }, onSiteCredentialsClick)
+                SettingsPage.ACCOUNT -> AccountPage(viewModel)
+                SettingsPage.READING -> ReadingPage(viewModel, appearanceViewModel)
+                SettingsPage.LIBRARY -> LibraryPage(viewModel)
+                SettingsPage.REMINDERS -> RemindersPage(viewModel)
+                SettingsPage.OFFLINE -> OfflinePage(viewModel)
+                SettingsPage.ABOUT -> AboutPage(viewModel)
             }
-            OutlinedTextField(
-                value = serverUrlInput,
-                onValueChange = { serverUrlInput = it },
-                label = { Text(stringResource(R.string.settings_account_urlLabel)) },
-                placeholder = { Text(stringResource(R.string.settings_account_urlPlaceholder)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                enabled = !isLoginLoading,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = { viewModel.startLogin(serverUrlInput) },
-                enabled = !isLoginLoading && serverUrlInput.isNotBlank() && serverUrlInput.trim() != "https://",
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    stringResource(
-                        if (backendKind == CredentialsStore.BackendKind.STANDALONE) {
-                            R.string.settings_account_loginButtonStandalone
-                        } else {
-                            R.string.settings_account_loginButton
-                        },
-                    ),
-                )
-            }
-            if (isLoginLoading) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
-                    Text(
-                        stringResource(R.string.settings_account_waitingForBrowser),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    TextButton(onClick = { viewModel.cancelLogin() }) { Text(stringResource(R.string.common_cancel)) }
-                }
-            }
-            if (loginSuccess) {
-                Text(
-                    stringResource(R.string.settings_account_loggedInSuccess),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            loginError?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-            if (isConfigured) {
-                Text(
-                    stringResource(R.string.android_settings_account_loggedInAs, username),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(
-                    onClick = { showLogoutConfirm = true },
-                    modifier = Modifier.fillMaxWidth(),
+        }
+    }
+}
+
+// MARK: – Übersicht
+
+@Composable
+private fun Overview(
+    viewModel: SettingsViewModel,
+    appearanceViewModel: AppearanceViewModel,
+    onOpen: (SettingsPage) -> Unit,
+    onSiteCredentialsClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val theme by appearanceViewModel.readerTheme.collectAsState()
+    val font by appearanceViewModel.readerFont.collectAsState()
+    val customFont by appearanceViewModel.readerCustomFontFamily.collectAsState()
+    val fontSize by appearanceViewModel.readerFontSize.collectAsState()
+    val defaultFilter by viewModel.preferencesStore.defaultFilter.collectAsState(initial = ArticleFilter.DEFAULT)
+    val reminderTimes by viewModel.preferencesStore.reminderTimes.collectAsState(initial = ReminderTimes())
+    val retention by viewModel.retention.collectAsState()
+    val serverBytes by viewModel.serverStorageBytes.collectAsState()
+    val localBytes by viewModel.localStorageBytes.collectAsState()
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        ListItem(
+            colors = transparentItem(),
+            modifier = Modifier.clickable { onOpen(SettingsPage.ACCOUNT) },
+            leadingContent = {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                 ) {
-                    Text(stringResource(R.string.common_logout), color = MaterialTheme.colorScheme.error)
+                    Text(
+                        viewModel.username.take(1).uppercase(),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.titleLarge,
+                    )
                 }
+            },
+            headlineContent = { Text(viewModel.username) },
+            supportingContent = { Text(viewModel.serverUrl.removePrefix("https://")) },
+            trailingContent = { Chevron() },
+        )
+    }
+
+    val fontName = customFont ?: stringResource(font.fontLabel())
+    val startView = "${stringResource(defaultFilter.group.label)} · ${stringResource(defaultFilter.label)}"
+    val retentionSummary = retention?.let {
+        stringResource(R.string.android_settings_retentionSummary, retentionValue(it.days, it.maxDays))
+    }
+    val reminders = listOf(reminderTimes.evening, reminderTimes.morning, reminderTimes.weekend, reminderTimes.nextWeek)
+        .map { formatTime(it) }
+        .joinToString(" · ")
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        PageRow(SettingsPage.READING, "${stringResource(theme.themeLabel())} · $fontName · $fontSize", onOpen)
+        PageRow(
+            SettingsPage.LIBRARY,
+            listOfNotNull(stringResource(R.string.android_settings_startSummary, startView), retentionSummary).joinToString("\n"),
+            onOpen,
+        )
+        PageRow(SettingsPage.REMINDERS, reminders, onOpen)
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        NavigationRow(
+            icon = Icons.Filled.Lock,
+            title = stringResource(R.string.settings_paywall_rowTitle),
+            summary = stringResource(R.string.android_settings_paywallSummary),
+            onClick = onSiteCredentialsClick,
+        )
+        val storage = listOfNotNull(
+            serverBytes?.let { "${stringResource(R.string.settings_storage_serverLabel)} ${Formatter.formatShortFileSize(context, it)}" },
+            localBytes?.let { "${stringResource(R.string.settings_storage_localLabel)} ${Formatter.formatShortFileSize(context, it)}" },
+        ).joinToString(" · ")
+        PageRow(SettingsPage.OFFLINE, storage, onOpen)
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        PageRow(SettingsPage.ABOUT, "${stringResource(R.string.settings_about_versionLabel)} ${BuildConfig.VERSION_NAME}", onOpen)
+    }
+}
+
+@Composable
+private fun PageRow(page: SettingsPage, summary: String, onOpen: (SettingsPage) -> Unit) {
+    NavigationRow(page.icon, stringResource(page.title), summary) { onOpen(page) }
+}
+
+@Composable
+private fun NavigationRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
+    ListItem(
+        colors = transparentItem(),
+        modifier = Modifier.clickable(onClick = onClick),
+        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        headlineContent = { Text(title) },
+        supportingContent = if (summary.isEmpty()) null else ({ Text(summary) }),
+        trailingContent = { Chevron() },
+    )
+}
+
+// MARK: – Konto
+
+@Composable
+private fun AccountPage(viewModel: SettingsViewModel) {
+    val isTesting by viewModel.isTestingConnection.collectAsState()
+    val testResult by viewModel.testResult.collectAsState()
+    var showLogoutConfirm by remember { mutableStateOf(false) }
+
+    SettingsCard {
+        ValueRow(stringResource(R.string.android_settings_account_loggedInAs, viewModel.username), viewModel.serverUrl)
+    }
+    Button(
+        onClick = { viewModel.testConnection() },
+        enabled = !isTesting && viewModel.isConfigured,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        if (isTesting) CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp).size(18.dp))
+        Text(stringResource(R.string.settings_testConnection_button))
+    }
+    testResult?.let { result ->
+        val (text, color) = when (result) {
+            is SettingsViewModel.TestResult.Success -> result.message to MaterialTheme.colorScheme.primary
+            is SettingsViewModel.TestResult.Failure -> result.message to MaterialTheme.colorScheme.error
+        }
+        Text(text, color = color, style = MaterialTheme.typography.bodySmall)
+    }
+    OutlinedButton(onClick = { showLogoutConfirm = true }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.common_logout), color = MaterialTheme.colorScheme.error)
+    }
+
+    if (showLogoutConfirm) {
+        ConfirmDialog(
+            title = stringResource(R.string.settings_account_logoutDialogTitle),
+            message = stringResource(R.string.settings_account_logoutDialogMessage),
+            confirm = stringResource(R.string.common_logout),
+            onConfirm = { viewModel.logout() },
+            onDismiss = { showLogoutConfirm = false },
+        )
+    }
+}
+
+// MARK: – Lesen
+
+@Composable
+private fun ReadingPage(viewModel: SettingsViewModel, appearanceViewModel: AppearanceViewModel) {
+    val saveProgress by viewModel.preferencesStore.saveProgress.collectAsState(initial = true)
+    val resumeOnOpen by viewModel.preferencesStore.resumeOnOpen.collectAsState(initial = true)
+
+    SectionHeader(stringResource(R.string.android_settings_display))
+    SettingsCard { TypographyControls(appearanceViewModel) }
+    SettingsCard { PaperAndQuoteControls(appearanceViewModel) }
+    SectionHeader(stringResource(R.string.android_settings_readingProgress))
+    SettingsCard { ProgressBarControls(appearanceViewModel) }
+    SettingsCard {
+        SettingsToggleRow(stringResource(R.string.settings_preferences_saveProgressLabel), saveProgress) {
+            viewModel.setSaveProgress(it)
+        }
+        SettingsToggleRow(stringResource(R.string.settings_preferences_resumeOnOpenLabel), resumeOnOpen) {
+            viewModel.setResumeOnOpen(it)
+        }
+    }
+    Footer(stringResource(R.string.android_settings_readingFooter))
+}
+
+// MARK: – Bibliothek
+
+@Composable
+private fun LibraryPage(viewModel: SettingsViewModel) {
+    val defaultFilter by viewModel.preferencesStore.defaultFilter.collectAsState(initial = ArticleFilter.DEFAULT)
+    val retention by viewModel.retention.collectAsState()
+    val saveFailed by viewModel.retentionSaveFailed.collectAsState()
+
+    SettingsCard {
+        Text(stringResource(R.string.settings_preferences_defaultViewLabel), style = MaterialTheme.typography.labelLarge)
+        // Wie der Picker in SettingsView.swift: alle Ansichten außer Weiterlesen/-schauen/-hören
+        // (dynamische, oft leere Listen – als Startansicht ausgeschlossen), gruppiert nach Medienart.
+        Box {
+            var expanded by remember { mutableStateOf(false) }
+            OutlinedButton(onClick = { expanded = true }) {
+                Text("${stringResource(defaultFilter.group.label)} · ${stringResource(defaultFilter.label)}")
             }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            // MARK: – Paywall-Site-Zugangsdaten (getrennt vom Nextcloud-/Server-Login oben,
-            // siehe `SiteCredentialsScreen`/`SiteCredentialsViewModel`).
-            SectionHeader(stringResource(R.string.settings_paywall_rowTitle))
-            OutlinedButton(
-                onClick = onSiteCredentialsClick,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.android_settings_paywall_manageButton))
-            }
-            Text(
-                stringResource(R.string.settings_paywall_footer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            // MARK: – Verbindung testen
-            SectionHeader(stringResource(R.string.settings_testConnection_button))
-            Button(
-                onClick = { viewModel.testConnection() },
-                enabled = !isTestingConnection && isConfigured,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (isTestingConnection) {
-                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
-                }
-                Text(stringResource(R.string.settings_testConnection_button))
-            }
-            testResult?.let { result ->
-                val (text, color) = when (result) {
-                    is SettingsViewModel.TestResult.Success -> result.message to MaterialTheme.colorScheme.primary
-                    is SettingsViewModel.TestResult.Failure -> result.message to MaterialTheme.colorScheme.error
-                }
-                Text(text, color = color, style = MaterialTheme.typography.bodySmall)
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            // MARK: – Präferenzen
-            SectionHeader(stringResource(R.string.settings_preferences_sectionHeader))
-            Text(stringResource(R.string.settings_preferences_defaultViewLabel), style = MaterialTheme.typography.labelLarge)
-            // Wie der Picker in SettingsView.swift: alle Ansichten außer Weiterlesen/-schauen/-hören
-            // (dynamische, oft leere Listen – als Startansicht ausgeschlossen), gruppiert nach Medienart.
-            Box {
-                var defaultViewMenuExpanded by remember { mutableStateOf(false) }
-                OutlinedButton(onClick = { defaultViewMenuExpanded = true }) {
-                    Text("${stringResource(defaultFilter.group.label)} · ${stringResource(defaultFilter.label)}")
-                }
-                DropdownMenu(expanded = defaultViewMenuExpanded, onDismissRequest = { defaultViewMenuExpanded = false }) {
-                    // Dateien nur mit merlin-nextcloud (der Standalone-Server kennt keine Datei-Einträge).
-                    ArticleFilter.entries
-                        .filterNot { it.isContinue }
-                        .filter { it.group != ContentGroup.FILES || backendKind == CredentialsStore.BackendKind.NEXTCLOUD }
-                        .forEach { filter ->
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                // Dateien nur mit merlin-nextcloud (der Standalone-Server kennt keine Datei-Einträge).
+                ArticleFilter.entries
+                    .filterNot { it.isContinue }
+                    .filter { it.group != ContentGroup.FILES || viewModel.supportsNextcloudOnlyFeatures }
+                    .forEach { filter ->
                         DropdownMenuItem(
                             text = { Text("${stringResource(filter.group.label)} · ${stringResource(filter.label)}") },
                             onClick = {
-                                defaultViewMenuExpanded = false
+                                expanded = false
                                 viewModel.setDefaultFilter(filter)
                             },
                         )
                     }
-                }
-            }
-            Text(
-                stringResource(R.string.settings_preferences_progressBarLabel),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ProgressEdge.entries.forEach { edge ->
-                    FilterChip(
-                        selected = edge == progressEdge,
-                        onClick = { viewModel.setProgressEdge(edge) },
-                        label = { Text(stringResource(edge.labelRes())) },
-                    )
-                }
-            }
-            SettingsToggleRow(
-                label = stringResource(R.string.settings_preferences_saveProgressLabel),
-                checked = saveProgress,
-                onCheckedChange = { viewModel.setSaveProgress(it) },
-            )
-            SettingsToggleRow(
-                label = stringResource(R.string.settings_preferences_resumeOnOpenLabel),
-                checked = resumeOnOpen,
-                onCheckedChange = { viewModel.setResumeOnOpen(it) },
-            )
-            Text(
-                stringResource(R.string.settings_preferences_footer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            // MARK: – Erinnerungen
-            SectionHeader(stringResource(R.string.reminders_settings_title))
-            ReminderTimeRow(R.string.reminders_quick_tonight, reminderTimes.evening) { viewModel.setReminderTimes(reminderTimes.copy(evening = it)) }
-            ReminderTimeRow(R.string.reminders_quick_tomorrow, reminderTimes.morning) { viewModel.setReminderTimes(reminderTimes.copy(morning = it)) }
-            ReminderTimeRow(R.string.reminders_quick_weekend, reminderTimes.weekend) { viewModel.setReminderTimes(reminderTimes.copy(weekend = it)) }
-            ReminderTimeRow(R.string.reminders_quick_nextWeek, reminderTimes.nextWeek) { viewModel.setReminderTimes(reminderTimes.copy(nextWeek = it)) }
-            Text(
-                stringResource(R.string.reminders_settings_footer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            // MARK: – Offline-Audio (erst sichtbar, nachdem beim ersten Download gewählt wurde)
-            offlineAudioDays?.let { days ->
-                SectionHeader(stringResource(R.string.settings_offlineAudio_sectionHeader))
-                Text(stringResource(R.string.settings_offlineAudio_retentionLabel))
-                OfflineAudioChoice(stringResource(R.string.tts_offline_untilArchived), days == 0) {
-                    viewModel.setOfflineAudioDays(0)
-                }
-                OfflineAudioChoice(pluralStringResource(R.plurals.tts_offline_days, 7, 7), days == 7) {
-                    viewModel.setOfflineAudioDays(7)
-                }
-                val custom = days != 0 && days != 7
-                OfflineAudioChoice(
-                    if (custom) {
-                        pluralStringResource(R.plurals.tts_offline_days, days, days)
-                    } else {
-                        stringResource(R.string.tts_offline_custom)
-                    },
-                    custom,
-                ) { askOfflineAudioDays = true }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            }
-
-            // MARK: – Cache
-            SectionHeader(stringResource(R.string.settings_cache_sectionHeader))
-            SettingsToggleRow(
-                label = stringResource(R.string.settings_cache_wifiOnlyToggle),
-                checked = prefetchWifiOnly,
-                onCheckedChange = { viewModel.setPrefetchWifiOnly(it) },
-            )
-            Text(stringResource(R.string.settings_cache_retentionLabel))
-            Slider(
-                value = cacheRetentionDays.toFloat(),
-                onValueChange = { viewModel.setCacheRetentionDays(it.toInt()) },
-                valueRange = 0f..365f,
-                steps = 364,
-            )
-            Text(
-                if (cacheRetentionDays == 0) {
-                    stringResource(R.string.settings_cache_retentionOff)
-                } else {
-                    stringResource(R.string.settings_cache_retentionDaysFormat, cacheRetentionDays)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedButton(
-                onClick = { showClearCacheConfirm = true },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.settings_cache_clearButton), color = MaterialTheme.colorScheme.error)
-            }
-            if (cacheCleared) {
-                Text(
-                    stringResource(R.string.settings_cache_clearedSuccess),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Text(
-                stringResource(R.string.settings_cache_footer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            // MARK: – Speicher
-            val context = LocalContext.current
-            SectionHeader(stringResource(R.string.settings_storage_sectionHeader))
-            StorageRow(
-                label = stringResource(R.string.settings_storage_serverLabel),
-                value = serverStorageBytes?.let { Formatter.formatShortFileSize(context, it) }
-                    ?: when {
-                        serverStorageError -> stringResource(R.string.settings_storage_loadError)
-                        isConfigured -> "…"
-                        else -> "–"
-                    },
-            )
-            StorageRow(
-                label = stringResource(R.string.settings_storage_localLabel),
-                value = localStorageBytes?.let { Formatter.formatShortFileSize(context, it) } ?: "…",
-            )
-            Text(
-                stringResource(R.string.settings_storage_footer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            // MARK: – Über
-            SectionHeader(stringResource(R.string.settings_about_sectionHeader))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.settings_about_versionLabel))
-                Text(BuildConfig.VERSION_NAME, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            PrivacyPolicyLink()
-            ContactDeveloperLink()
-            SourceCodeLink()
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            // MARK: – Entwickler
-            SectionHeader(stringResource(R.string.settings_developer_sectionHeader))
-            SettingsToggleRow(
-                label = stringResource(R.string.settings_developer_modeToggle),
-                checked = developerMode,
-                onCheckedChange = { viewModel.setDeveloperMode(it) },
-            )
-            if (developerMode) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                ) {
-                    Text("nextcloudUrl: $nextcloudUrl", style = MaterialTheme.typography.bodySmall)
-                    Text("username: ${username.ifEmpty { "–" }}", style = MaterialTheme.typography.bodySmall)
-                    Text("isConfigured: $isConfigured", style = MaterialTheme.typography.bodySmall)
-                }
             }
         }
     }
 
-    if (askOfflineAudioDays) {
+    retention?.let { current ->
+        SectionHeader(stringResource(R.string.settings_retention_sectionHeader))
+        SettingsCard {
+            RetentionChoice(R.string.settings_retention_articlesLabel, current.days, current.maxDays) {
+                viewModel.setRetentionDays(favorites = false, days = it)
+            }
+            RetentionChoice(R.string.settings_retention_favoritesLabel, current.favoritesDays, current.favoritesMaxDays) {
+                viewModel.setRetentionDays(favorites = true, days = it)
+            }
+        }
+        if (saveFailed) {
+            Text(
+                stringResource(R.string.settings_retention_saveFailed),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Footer(stringResource(R.string.settings_retention_footer))
+    }
+}
+
+/** `0` = so lange wie erlaubt: „Maximum (N Tage)“ bei Admin-Vorgabe, sonst „Nie löschen“. */
+@Composable
+private fun retentionValue(days: Int, maxDays: Int): String = when {
+    days != 0 && (maxDays == 0 || days < maxDays) -> pluralStringResource(R.plurals.settings_retention_afterDays, days, days)
+    maxDays > 0 -> pluralStringResource(R.plurals.settings_retention_maximum, maxDays, maxDays)
+    else -> stringResource(R.string.settings_retention_never)
+}
+
+@Composable
+private fun RetentionChoice(@StringRes label: Int, days: Int, maxDays: Int, onChange: (Int) -> Unit) {
+    Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+    DaysChips(
+        selected = if (maxDays > 0 && days >= maxDays) 0 else days,
+        presets = listOf(7, 30, 90, 365).filter { maxDays == 0 || it < maxDays },
+        zeroLabel = retentionValue(0, maxDays),
+        // Die Tastatureingabe über dem Admin-Maximum gilt als „Maximum“.
+        onChange = { onChange(if (maxDays > 0 && it >= maxDays) 0 else it) },
+    )
+}
+
+// MARK: – Erinnerungen
+
+@Composable
+private fun RemindersPage(viewModel: SettingsViewModel) {
+    val times by viewModel.preferencesStore.reminderTimes.collectAsState(initial = ReminderTimes())
+    SettingsCard {
+        ReminderTimeRow(R.string.reminders_quick_tonight, times.evening) { viewModel.setReminderTimes(times.copy(evening = it)) }
+        ReminderTimeRow(R.string.reminders_quick_tomorrow, times.morning) { viewModel.setReminderTimes(times.copy(morning = it)) }
+        ReminderTimeRow(R.string.reminders_quick_weekend, times.weekend) { viewModel.setReminderTimes(times.copy(weekend = it)) }
+        ReminderTimeRow(R.string.reminders_quick_nextWeek, times.nextWeek) { viewModel.setReminderTimes(times.copy(nextWeek = it)) }
+    }
+    Footer(stringResource(R.string.reminders_settings_footer))
+}
+
+// MARK: – Offline & Speicher
+
+@Composable
+private fun OfflinePage(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val serverBytes by viewModel.serverStorageBytes.collectAsState()
+    val serverError by viewModel.serverStorageError.collectAsState()
+    val localBytes by viewModel.localStorageBytes.collectAsState()
+    val wifiOnly by viewModel.preferencesStore.prefetchImagesOnWifiOnly.collectAsState(initial = true)
+    val cacheDays by viewModel.preferencesStore.cacheRetentionDays.collectAsState(initial = 30)
+    val audioDays by viewModel.preferencesStore.offlineAudioDays.collectAsState(initial = null)
+    val cacheCleared by viewModel.cacheCleared.collectAsState()
+    var showClearConfirm by remember { mutableStateOf(false) }
+
+    SectionHeader(stringResource(R.string.settings_storage_sectionHeader))
+    SettingsCard {
+        ValueRow(
+            stringResource(R.string.settings_storage_serverLabel),
+            serverBytes?.let { Formatter.formatShortFileSize(context, it) }
+                ?: if (serverError) stringResource(R.string.settings_storage_loadError) else "…",
+        )
+        ValueRow(
+            stringResource(R.string.settings_storage_localLabel),
+            localBytes?.let { Formatter.formatShortFileSize(context, it) } ?: "…",
+        )
+    }
+    Footer(stringResource(R.string.settings_storage_footer))
+
+    SectionHeader(stringResource(R.string.android_settings_downloads))
+    SettingsCard {
+        SettingsToggleRow(stringResource(R.string.settings_cache_wifiOnlyToggle), wifiOnly) { viewModel.setPrefetchWifiOnly(it) }
+        Text(stringResource(R.string.settings_cache_retentionLabel), style = MaterialTheme.typography.labelLarge)
+        DaysChips(
+            selected = cacheDays,
+            presets = listOf(7, 30, 365),
+            zeroLabel = stringResource(R.string.settings_cache_retentionOff),
+            onChange = { viewModel.setCacheRetentionDays(it) },
+        )
+    }
+
+    // Erst sichtbar, nachdem beim ersten Download gewählt wurde.
+    audioDays?.let { days ->
+        SectionHeader(stringResource(R.string.settings_offlineAudio_sectionHeader))
+        SettingsCard {
+            Text(stringResource(R.string.settings_offlineAudio_retentionLabel), style = MaterialTheme.typography.labelLarge)
+            DaysChips(
+                selected = days,
+                presets = listOf(7),
+                zeroLabel = stringResource(R.string.tts_offline_untilArchived),
+                onChange = { viewModel.setOfflineAudioDays(it) },
+            )
+        }
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        ListItem(
+            colors = transparentItem(),
+            modifier = Modifier.clickable { showClearConfirm = true },
+            headlineContent = {
+                Text(stringResource(R.string.settings_cache_clearButton), color = MaterialTheme.colorScheme.error)
+            },
+            supportingContent = { Text(stringResource(R.string.android_settings_cache_footer)) },
+        )
+    }
+    if (cacheCleared) {
+        Text(
+            stringResource(R.string.settings_cache_clearedSuccess),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+
+    if (showClearConfirm) {
+        ConfirmDialog(
+            title = stringResource(R.string.settings_cache_clearDialogTitle),
+            message = stringResource(R.string.android_settings_cache_dialogMessage),
+            confirm = stringResource(R.string.settings_cache_clearDialogConfirm),
+            onConfirm = { viewModel.clearCache() },
+            onDismiss = { showClearConfirm = false },
+        )
+    }
+}
+
+// MARK: – Über
+
+@Composable
+private fun AboutPage(viewModel: SettingsViewModel) {
+    val developerMode by viewModel.preferencesStore.developerMode.collectAsState(initial = false)
+
+    SettingsCard {
+        ValueRow(stringResource(R.string.settings_about_versionLabel), BuildConfig.VERSION_NAME)
+        PrivacyPolicyLink()
+        ContactDeveloperLink()
+        SourceCodeLink()
+    }
+    SectionHeader(stringResource(R.string.settings_developer_sectionHeader))
+    SettingsCard {
+        SettingsToggleRow(stringResource(R.string.settings_developer_modeToggle), developerMode) {
+            viewModel.setDeveloperMode(it)
+        }
+        if (developerMode) {
+            Text("serverUrl: ${viewModel.serverUrl}", style = MaterialTheme.typography.bodySmall)
+            Text("username: ${viewModel.username}", style = MaterialTheme.typography.bodySmall)
+            Text("nextcloud: ${viewModel.supportsNextcloudOnlyFeatures}", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+// MARK: – Bausteine
+
+@Composable
+private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun transparentItem() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+@Composable
+private fun Chevron() {
+    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+}
+
+@Composable
+private fun Footer(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp),
+    )
+}
+
+@Composable
+private fun ValueRow(label: String, value: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(label)
+        Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Auswahl einer Dauer in Tagen: `0`, feste Werte oder eine eigene Anzahl. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DaysChips(selected: Int, presets: List<Int>, zeroLabel: String, onChange: (Int) -> Unit) {
+    var askCustom by remember { mutableStateOf(false) }
+    val custom = selected != 0 && selected !in presets
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = selected == 0, onClick = { onChange(0) }, label = { Text(zeroLabel) })
+        presets.forEach { days ->
+            FilterChip(
+                selected = selected == days,
+                onClick = { onChange(days) },
+                label = { Text(pluralStringResource(R.plurals.tts_offline_days, days, days)) },
+            )
+        }
+        FilterChip(
+            selected = custom,
+            onClick = { askCustom = true },
+            label = {
+                Text(
+                    if (custom) {
+                        pluralStringResource(R.plurals.tts_offline_days, selected, selected)
+                    } else {
+                        stringResource(R.string.tts_offline_custom)
+                    },
+                )
+            },
+        )
+    }
+    if (askCustom) {
         AudioRetentionDialog(
             customOnly = true,
             onChoose = {
-                askOfflineAudioDays = false
-                viewModel.setOfflineAudioDays(it)
+                askCustom = false
+                onChange(it)
             },
-            onDismiss = { askOfflineAudioDays = false },
+            onDismiss = { askCustom = false },
         )
     }
+}
 
-    if (showLogoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showLogoutConfirm = false },
-            title = { Text(stringResource(R.string.settings_account_logoutDialogTitle)) },
-            text = { Text(stringResource(R.string.settings_account_logoutDialogMessage)) },
-            confirmButton = {
-                TextButton(onClick = { showLogoutConfirm = false; viewModel.logout() }) {
-                    Text(stringResource(R.string.common_logout))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) { Text(stringResource(R.string.common_cancel)) }
-            },
-        )
-    }
+@Composable
+private fun ConfirmDialog(title: String, message: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = {
+            TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
+    )
+}
 
-    if (showClearCacheConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearCacheConfirm = false },
-            title = { Text(stringResource(R.string.settings_cache_clearDialogTitle)) },
-            text = { Text(stringResource(R.string.settings_cache_clearDialogMessage)) },
-            confirmButton = {
-                TextButton(onClick = { showClearCacheConfirm = false; viewModel.clearCache() }) {
-                    Text(stringResource(R.string.settings_cache_clearDialogConfirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearCacheConfirm = false }) { Text(stringResource(R.string.common_cancel)) }
-            },
-        )
-    }
+@Composable
+private fun formatTime(time: String): String {
+    val parts = time.split(":")
+    val hour = parts.getOrNull(0)?.toIntOrNull() ?: 9
+    val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    return formatReminderTime(combineTimeKeepDate(hour, minute, System.currentTimeMillis()))
 }
 
 /** Eine Uhrzeit der Schnellauswahl ("HH:mm"); Tippen öffnet den Uhrzeit-Dialog. */
@@ -510,7 +612,7 @@ private fun ReminderTimeRow(@StringRes label: Int, time: String, onChange: (Stri
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(label))
         OutlinedButton(onClick = { showPicker = true }) {
@@ -532,19 +634,12 @@ private fun ReminderTimeRow(@StringRes label: Int, time: String, onChange: (Stri
 }
 
 @Composable
-private fun StorageRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label)
-        Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 private fun SectionHeader(title: String) {
     Text(
         title,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(bottom = 4.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 4.dp),
     )
 }
 
@@ -552,10 +647,10 @@ private fun SectionHeader(title: String) {
 private fun SettingsToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label)
+        Text(label, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
@@ -568,15 +663,4 @@ fun ProgressEdge.labelRes(): Int = when (this) {
     ProgressEdge.TOP -> R.string.android_progressEdge_top
     ProgressEdge.BOTTOM -> R.string.android_progressEdge_bottom
     ProgressEdge.OFF -> R.string.android_progressEdge_off
-}
-
-@Composable
-private fun OfflineAudioChoice(label: String, selected: Boolean, onSelect: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(vertical = 8.dp))
-        Text(label, modifier = Modifier.padding(start = 8.dp))
-    }
 }
