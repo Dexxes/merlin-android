@@ -13,6 +13,7 @@ import dev.merlin.android.models.HighlightUpdate
 import dev.merlin.android.models.SiteCredentialInfo
 import dev.merlin.android.models.SiteCredentialUpdateRequest
 import dev.merlin.android.models.SiteCredentialsResponse
+import dev.merlin.android.models.StorageUsage
 import dev.merlin.android.models.SiteShareRequest
 import dev.merlin.android.models.Tag
 import kotlinx.serialization.EncodeDefault
@@ -219,6 +220,10 @@ interface MerlinApi {
         /** Nur löschen, wenn die Erinnerung noch diesen Termin hat (Unix-Sekunden). */
         @Query("remindAt") remindAt: Long? = null,
     ): Response<Unit>
+
+    /** Speicherverbrauch des Nutzers auf dem Server. */
+    @GET("api/storage")
+    suspend fun getStorageUsage(): StorageUsage
 
     @GET("api/settings")
     suspend fun getSettings(): Settings

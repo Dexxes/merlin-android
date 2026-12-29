@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The settings show how much storage Merlin uses on the server and on the device,
+  including downloaded read-aloud audio (like iOS).
 - Share a subscription login with other accounts on your server (username or
   e-mail address), and remove logins shared with you. Needs a server with
   subscription sharing.

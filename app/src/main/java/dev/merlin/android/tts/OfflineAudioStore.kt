@@ -60,7 +60,7 @@ class OfflineAudioStore @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = ConcurrentHashMap<Int, Job>()
-    private val directory get() = File(context.filesDir, "offline_audio")
+    val directory get() = File(context.filesDir, "offline_audio")
 
     private val mutableState = MutableStateFlow(OfflineAudioState())
     val state = mutableState.asStateFlow()
