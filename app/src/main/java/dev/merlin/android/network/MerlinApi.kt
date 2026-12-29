@@ -13,6 +13,7 @@ import dev.merlin.android.models.HighlightUpdate
 import dev.merlin.android.models.SiteCredentialInfo
 import dev.merlin.android.models.SiteCredentialUpdateRequest
 import dev.merlin.android.models.SiteCredentialsResponse
+import dev.merlin.android.models.SiteShareRequest
 import dev.merlin.android.models.Tag
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -303,6 +304,17 @@ interface MerlinApi {
      */
     @DELETE("api/user/site-credentials/{domain}")
     suspend fun deleteSiteCredential(@Path("domain") domain: String): Response<Unit>
+
+    /** Teilt das eigene Login; Fehler (403/404/409) tragen `reason` im Body. */
+    @POST("api/user/site-credentials/{domain}/shares")
+    suspend fun shareSiteCredential(
+        @Path("domain") domain: String,
+        @Body body: SiteShareRequest,
+    ): Response<ResponseBody>
+
+    /** Zurücknehmen (Inhaber) oder entfernen (Empfänger). */
+    @DELETE("api/user/site-credential-shares/{id}")
+    suspend fun deleteSiteShare(@Path("id") id: Int): Response<ResponseBody>
 }
 
 @Serializable
