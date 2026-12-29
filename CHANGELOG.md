@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The settings show how much storage Merlin uses on the server and on the device,
+  including downloaded read-aloud audio (like iOS).
 - Preparation for F-Droid: reproducible release builds, a GitHub Actions workflow
   that publishes the signed APK for `v*` tags, store metadata under `fastlane/`,
   and the AGPL `LICENSE` file (see `FDROID.md`).

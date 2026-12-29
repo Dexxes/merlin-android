@@ -13,10 +13,12 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    const val DATABASE_NAME = "merlin.db"
+
     @Provides
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "merlin.db")
+        Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
             // Pre-Release, keine produktiven Installationen mit altem Schema –
             // destruktiver Fallback statt Migrationscode für v1 → v2 (Reminders).
             .addMigrations(MIGRATION_5_6)

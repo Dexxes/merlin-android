@@ -1,6 +1,7 @@
 package dev.merlin.android.ui.screens
 
 import dev.merlin.android.ui.components.AudioRetentionDialog
+import android.text.format.Formatter
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
@@ -48,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -94,6 +96,9 @@ fun SettingsScreen(
     val isTestingConnection by viewModel.isTestingConnection.collectAsState()
     val testResult by viewModel.testResult.collectAsState()
     val cacheCleared by viewModel.cacheCleared.collectAsState()
+    val serverStorageBytes by viewModel.serverStorageBytes.collectAsState()
+    val serverStorageError by viewModel.serverStorageError.collectAsState()
+    val localStorageBytes by viewModel.localStorageBytes.collectAsState()
 
     val defaultFilter by viewModel.preferencesStore.defaultFilter.collectAsState(initial = ArticleFilter.DEFAULT)
     val progressEdge by viewModel.preferencesStore.progressEdge.collectAsState(initial = ProgressEdge.LEFT)
@@ -394,6 +399,30 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
+            // MARK: – Speicher
+            val context = LocalContext.current
+            SectionHeader(stringResource(R.string.settings_storage_sectionHeader))
+            StorageRow(
+                label = stringResource(R.string.settings_storage_serverLabel),
+                value = serverStorageBytes?.let { Formatter.formatShortFileSize(context, it) }
+                    ?: when {
+                        serverStorageError -> stringResource(R.string.settings_storage_loadError)
+                        isConfigured -> "…"
+                        else -> "–"
+                    },
+            )
+            StorageRow(
+                label = stringResource(R.string.settings_storage_localLabel),
+                value = localStorageBytes?.let { Formatter.formatShortFileSize(context, it) } ?: "…",
+            )
+            Text(
+                stringResource(R.string.settings_storage_footer),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
             // MARK: – Über
             SectionHeader(stringResource(R.string.settings_about_sectionHeader))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -499,6 +528,14 @@ private fun ReminderTimeRow(@StringRes label: Int, time: String, onChange: (Stri
             },
             onDismiss = { showPicker = false },
         )
+    }
+}
+
+@Composable
+private fun StorageRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label)
+        Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -12,6 +12,7 @@ import dev.merlin.android.data.ArticleCacheService
 import dev.merlin.android.data.GeniosLibraryStore
 import dev.merlin.android.data.HighlightCacheService
 import dev.merlin.android.data.ImageCacheService
+import dev.merlin.android.data.LocalStorageService
 import dev.merlin.android.data.MediaPositionStore
 import dev.merlin.android.data.PdfCacheService
 import dev.merlin.android.data.PreferencesStore
@@ -65,6 +66,7 @@ class SettingsViewModel @Inject constructor(
     private val settingsSyncQueue: SettingsSyncQueue,
     private val mediaPositionStore: MediaPositionStore,
     private val reminderService: ReminderService,
+    private val localStorageService: LocalStorageService,
 ) : ViewModel() {
 
     /** Äquivalent zu `SettingsView.TestResult` (Swift-Enum). */
@@ -110,6 +112,36 @@ class SettingsViewModel @Inject constructor(
     private val _cacheCleared = MutableStateFlow(false)
     val cacheCleared: StateFlow<Boolean> = _cacheCleared.asStateFlow()
 
+    /** Speicheranzeige: `null`, solange noch geladen wird (Server) bzw. gerechnet wird (lokal). */
+    private val _serverStorageBytes = MutableStateFlow<Long?>(null)
+    val serverStorageBytes: StateFlow<Long?> = _serverStorageBytes.asStateFlow()
+
+    private val _serverStorageError = MutableStateFlow(false)
+    val serverStorageError: StateFlow<Boolean> = _serverStorageError.asStateFlow()
+
+    private val _localStorageBytes = MutableStateFlow<Long?>(null)
+    val localStorageBytes: StateFlow<Long?> = _localStorageBytes.asStateFlow()
+
+    private var storageJob: Job? = null
+
+    /** Misst lokal neu und fragt den Server (ohne Konto nur lokal). */
+    private fun loadStorageUsage() {
+        storageJob?.cancel()
+        _serverStorageBytes.value = null
+        _serverStorageError.value = false
+        storageJob = viewModelScope.launch {
+            _localStorageBytes.value = localStorageService.totalCacheBytes()
+            if (!credentialsStore.isConfigured) return@launch
+            try {
+                _serverStorageBytes.value = api.getStorageUsage().totalBytes
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _serverStorageError.value = true
+            }
+        }
+    }
+
     /**
      * Äquivalent zu `SettingsView.swift`'s `.task`-Block (siehe dort Zeile ~308):
      * beim Öffnen der Settings werden die Server-Werte gezogen und per
@@ -120,6 +152,7 @@ class SettingsViewModel @Inject constructor(
      * Web-UI/iOS gesetzte Akzentfarbe auf Android nie ankam.
      */
     init {
+        loadStorageUsage()
         viewModelScope.launch {
             if (credentialsStore.isConfigured) {
                 runCatching { api.getSettings() }.getOrNull()?.let { preferencesStore.loadFromServer(it) }
@@ -144,6 +177,7 @@ class SettingsViewModel @Inject constructor(
                 loginFlowService.start(serverUrl)
                 loginFlowService.pollForCredentials()
                 refreshAccountInfo()
+                loadStorageUsage()
                 _loginSuccess.value = true
             } catch (e: CancellationException) {
                 throw e
@@ -185,6 +219,7 @@ class SettingsViewModel @Inject constructor(
             reminderService.removeAll()
         }
         refreshAccountInfo()
+        loadStorageUsage()
         _testResult.value = null
     }
 
@@ -280,6 +315,7 @@ class SettingsViewModel @Inject constructor(
             credentialsStore.clearCredentials()
             geniosLibraryStore.clear()
             refreshAccountInfo()
+            loadStorageUsage()
             _cacheCleared.value = true
         }
     }
