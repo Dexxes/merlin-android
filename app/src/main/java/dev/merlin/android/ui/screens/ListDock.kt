@@ -1,5 +1,6 @@
 package dev.merlin.android.ui.screens
 
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,6 +143,7 @@ fun ListTopChrome(
     onToggleArchivedInTagView: () -> Unit,
     onReminders: () -> Unit,
     onSettings: () -> Unit,
+    onApps: () -> Unit,
     onToggleCardView: () -> Unit,
     onAppTour: () -> Unit,
     onSearch: () -> Unit,
@@ -200,6 +202,10 @@ fun ListTopChrome(
                         MenuItem(Icons.Filled.Settings, stringResource(R.string.common_settings)) {
                             menuOpen = false
                             onSettings()
+                        }
+                        MenuItem(Icons.Filled.Devices, stringResource(R.string.settings_apps_title)) {
+                            menuOpen = false
+                            onApps()
                         }
                         MenuItem(
                             if (isCardView) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,

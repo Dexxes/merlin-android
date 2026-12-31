@@ -73,11 +73,6 @@ class SettingsViewModel @Inject constructor(
     // Ändern sich nicht, solange der Screen offen ist (Anmelden geht nur im Onboarding).
     val serverUrl: String = credentialsStore.nextcloudUrl
     val username: String = credentialsStore.username
-
-    /** Web-Oberfläche des angemeldeten Servers, null ohne Server. */
-    val webUrl: String?
-        get() = credentialsStore.nextcloudUrl.takeIf { it.isNotBlank() }
-            ?.let { it + if (credentialsStore.supportsNextcloudOnlyFeatures) "/index.php/apps/merlin/" else "/" }
     val isConfigured: Boolean get() = credentialsStore.isConfigured
 
     /** Dateien-Ansichten gibt es nur mit der Nextcloud-App. */

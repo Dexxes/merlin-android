@@ -1,14 +1,5 @@
 package dev.merlin.android.ui.screens
 
-import dev.merlin.android.ui.tour.shareLink
-import dev.merlin.android.ui.tour.THUNDERBIRD_ADDON_URL
-import dev.merlin.android.ui.tour.FIREFOX_ADDON_URL
-import dev.merlin.android.ui.tour.EDGE_ADDON_URL
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Devices
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -98,7 +89,6 @@ private enum class SettingsPage(@StringRes val title: Int, val icon: ImageVector
     LIBRARY(R.string.android_settings_library, Icons.AutoMirrored.Filled.LibraryBooks),
     REMINDERS(R.string.reminders_settings_title, Icons.Filled.Notifications),
     OFFLINE(R.string.android_settings_offline, Icons.Filled.DownloadForOffline),
-    APPS(R.string.settings_apps_title, Icons.Filled.Devices),
     ABOUT(R.string.settings_about_sectionHeader, Icons.Filled.Info),
 }
 
@@ -148,7 +138,6 @@ fun SettingsScreen(
                 SettingsPage.LIBRARY -> LibraryPage(viewModel)
                 SettingsPage.REMINDERS -> RemindersPage(viewModel)
                 SettingsPage.OFFLINE -> OfflinePage(viewModel)
-                SettingsPage.APPS -> AppsPage(viewModel)
                 SettingsPage.ABOUT -> AboutPage(viewModel)
             }
         }
@@ -229,7 +218,6 @@ private fun Overview(
         PageRow(SettingsPage.OFFLINE, storage, onOpen)
     }
     Card(modifier = Modifier.fillMaxWidth()) {
-        PageRow(SettingsPage.APPS, "Web · Firefox · Edge · Thunderbird", onOpen)
         PageRow(SettingsPage.ABOUT, "${stringResource(R.string.settings_about_versionLabel)} ${BuildConfig.VERSION_NAME}", onOpen)
     }
 }
@@ -486,49 +474,6 @@ private fun OfflinePage(viewModel: SettingsViewModel) {
             onDismiss = { showClearConfirm = false },
         )
     }
-}
-
-// MARK: – Merlin-Apps und Erweiterungen
-
-/**
- * Die anderen Merlin-Apps mit denselben Links wie im Tour-Schritt „Zusammenspiel“: Die
- * Web-Oberfläche öffnet sich, Erweiterungen installiert man am Rechner, deshalb wird ihr
- * Store-Link geteilt.
- */
-@Composable
-private fun AppsPage(viewModel: SettingsViewModel) {
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
-    val shareTitle = stringResource(R.string.onboarding_crossPromo_shareLink)
-    Card(modifier = Modifier.fillMaxWidth()) {
-        viewModel.webUrl?.let { url ->
-            AppRow(Icons.Filled.Public, stringResource(R.string.onboarding_crossPromo_web),
-                stringResource(R.string.onboarding_crossPromo_webAction)) {
-                runCatching { uriHandler.openUri(url) }
-            }
-        }
-        AppRow(Icons.Filled.Extension, stringResource(R.string.onboarding_crossPromo_firefox), shareTitle) {
-            shareLink(context, FIREFOX_ADDON_URL, shareTitle)
-        }
-        AppRow(Icons.Filled.Extension, stringResource(R.string.onboarding_crossPromo_edge), shareTitle) {
-            shareLink(context, EDGE_ADDON_URL, shareTitle)
-        }
-        AppRow(Icons.Filled.Email, stringResource(R.string.onboarding_crossPromo_thunderbird), shareTitle) {
-            shareLink(context, THUNDERBIRD_ADDON_URL, shareTitle)
-        }
-    }
-    Footer(stringResource(R.string.settings_apps_footer))
-}
-
-@Composable
-private fun AppRow(icon: ImageVector, title: String, action: String, onClick: () -> Unit) {
-    ListItem(
-        colors = transparentItem(),
-        modifier = Modifier.clickable(onClickLabel = action, onClick = onClick),
-        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        headlineContent = { Text(title) },
-        supportingContent = { Text(action) },
-    )
 }
 
 // MARK: – Über
