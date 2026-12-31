@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- The app tour now also offers to share the link to the Firefox add-on.
 - Settings are a short overview with subpages; every row shows the current state.
 - Merlin detects by itself whether the server is the Nextcloud app or the standalone
   server; the choice at sign-in is gone. Servers without `/api/capabilities` are rejected.
