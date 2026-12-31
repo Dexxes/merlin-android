@@ -564,7 +564,7 @@ private fun CrossPromoList(webUrl: String?, accent: Color, modifier: Modifier = 
     }
 }
 
-private fun shareLink(context: Context, url: String, title: String) {
+internal fun shareLink(context: Context, url: String, title: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
     runCatching {
         context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
