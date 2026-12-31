@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -21,8 +20,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -30,19 +27,17 @@ import dev.merlin.android.R
 import dev.merlin.android.ui.tour.EDGE_ADDON_URL
 import dev.merlin.android.ui.tour.FIREFOX_ADDON_URL
 import dev.merlin.android.ui.tour.THUNDERBIRD_ADDON_URL
-import dev.merlin.android.ui.tour.shareLink
 
 /**
- * „Merlin-Apps und Erweiterungen“ aus dem Zahnrad-Menü der Artikelliste. Die Web-Oberfläche
- * öffnet sich, Erweiterungen installiert man am Rechner, deshalb wird ihr Store-Link geteilt.
- * Die Zeilen heißen nach der Plattform, Eigennamen werden nicht übersetzt.
+ * „Merlin-Apps und Erweiterungen“ aus dem Zahnrad-Menü der Artikelliste. Jede Zeile öffnet
+ * ihren Link im Standardbrowser. Die Zeilen heißen nach der Plattform, Eigennamen werden
+ * nicht übersetzt.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MerlinAppsSheet(webUrl: String?, onDismiss: () -> Unit) {
-    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val shareTitle = stringResource(R.string.onboarding_crossPromo_shareLink)
+    val openLabel = stringResource(R.string.onboarding_crossPromo_webAction)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -53,36 +48,22 @@ fun MerlinAppsSheet(webUrl: String?, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            webUrl?.let { url ->
-                AppRow(Icons.Filled.Public, "Web", Icons.AutoMirrored.Filled.OpenInNew,
-                    stringResource(R.string.onboarding_crossPromo_webAction)) {
-                    runCatching { uriHandler.openUri(url) }
-                }
-            }
-            listOf(
+            listOfNotNull(
+                webUrl?.let { Triple(Icons.Filled.Public, "Web", it) },
                 Triple(Icons.Filled.Public, "Firefox", FIREFOX_ADDON_URL),
                 Triple(Icons.Filled.Public, "Edge", EDGE_ADDON_URL),
                 Triple(Icons.Filled.Email, "Thunderbird", THUNDERBIRD_ADDON_URL),
             ).forEach { (icon, name, url) ->
-                AppRow(icon, name, Icons.Filled.Share, shareTitle) { shareLink(context, url, shareTitle) }
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable(onClickLabel = openLabel) {
+                        runCatching { uriHandler.openUri(url) }
+                    },
+                    leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text(name) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+                )
             }
-            Text(
-                stringResource(R.string.settings_apps_footer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
         }
     }
-}
-
-@Composable
-private fun AppRow(icon: ImageVector, name: String, actionIcon: ImageVector, action: String, onClick: () -> Unit) {
-    ListItem(
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClickLabel = action, onClick = onClick),
-        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        headlineContent = { Text(name) },
-        trailingContent = { Icon(actionIcon, contentDescription = null) },
-    )
 }

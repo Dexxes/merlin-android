@@ -571,7 +571,6 @@
     <string name="settings_account_urlLabel">"URL"</string>
     <string name="settings_account_urlPlaceholder">"https://cloud.example.com"</string>
     <string name="settings_account_waitingForBrowser">"Waiting for browser login…"</string>
-    <string name="settings_apps_footer">"Extensions are installed on your computer. Share the link to get it there."</string>
     <string name="settings_apps_title">"Merlin apps and extensions"</string>
     <string name="settings_cache_clearButton">"Clear Cache"</string>
     <string name="settings_cache_clearDialogConfirm">"Clear"</string>
