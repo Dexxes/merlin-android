@@ -8,7 +8,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,8 +60,8 @@ fun MerlinAppsSheet(webUrl: String?, onDismiss: () -> Unit) {
                 }
             }
             listOf(
-                Triple(Icons.Filled.Extension, "Firefox", FIREFOX_ADDON_URL),
-                Triple(Icons.Filled.Extension, "Edge", EDGE_ADDON_URL),
+                Triple(Icons.Filled.Public, "Firefox", FIREFOX_ADDON_URL),
+                Triple(Icons.Filled.Public, "Edge", EDGE_ADDON_URL),
                 Triple(Icons.Filled.Email, "Thunderbird", THUNDERBIRD_ADDON_URL),
             ).forEach { (icon, name, url) ->
                 AppRow(icon, name, Icons.Filled.Share, shareTitle) { shareLink(context, url, shareTitle) }
