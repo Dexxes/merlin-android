@@ -527,10 +527,10 @@ private fun TourCard(
 // MARK: – Andere Merlin-Apps
 
 /**
- * Store-Seiten der Erweiterungen. Firefox fehlt, weil die Erweiterung noch nicht
- * öffentlich auf AMO gelistet ist. iOS wird hier bewusst nicht genannt (Store-Regeln zu
- * anderen Mobilplattformen).
+ * Store-Seiten der Erweiterungen. iOS wird hier bewusst nicht genannt (Store-Regeln zu
+ * anderen Mobilplattformen). Der AMO-Link hat keine Sprache im Pfad, AMO wählt sie selbst.
  */
+private const val FIREFOX_ADDON_URL = "https://addons.mozilla.org/firefox/addon/merlin-leseliste/"
 private const val THUNDERBIRD_ADDON_URL = "https://addons.thunderbird.net/thunderbird/addon/merlin/"
 private const val EDGE_ADDON_URL =
     "https://microsoftedge.microsoft.com/addons/detail/merlin-leseliste/lmjhhgkmajnifnbjpoadmholldfafhjg"
@@ -551,6 +551,9 @@ private fun CrossPromoList(webUrl: String?, accent: Color, modifier: Modifier = 
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
+        }
+        CrossPromoRow(Icons.Filled.Extension, stringResource(R.string.onboarding_crossPromo_firefox), shareTitle, accent) {
+            shareLink(context, FIREFOX_ADDON_URL, shareTitle)
         }
         CrossPromoRow(Icons.Filled.Extension, stringResource(R.string.onboarding_crossPromo_edge), shareTitle, accent) {
             shareLink(context, EDGE_ADDON_URL, shareTitle)
