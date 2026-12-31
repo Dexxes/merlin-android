@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   highlights and pending changes from the device (like iOS).
 
 ### Added
+- New menu entry “Merlin apps and extensions” in the article list with links to the other Merlin platforms.
 - Retention period for archived articles and favorites in the settings (like iOS and web).
 - Appearance options (theme, font, size, line spacing, accent color) also in the settings.
 - The settings show how much storage Merlin uses on the server and on the device,

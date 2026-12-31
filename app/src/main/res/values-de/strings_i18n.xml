@@ -571,6 +571,7 @@
     <string name="settings_account_urlLabel">"URL"</string>
     <string name="settings_account_urlPlaceholder">"https://cloud.example.com"</string>
     <string name="settings_account_waitingForBrowser">"Warte auf Anmeldung im Browser…"</string>
+    <string name="settings_apps_title">"Merlin-Apps und Erweiterungen"</string>
     <string name="settings_cache_clearButton">"Cache leeren"</string>
     <string name="settings_cache_clearDialogConfirm">"Leeren"</string>
     <string name="settings_cache_clearDialogMessage">"Alle zwischengespeicherten Artikel und Bilder, Lesepositionen, Erinnerungen und deine Zugangsdaten werden gelöscht. Du wirst abgemeldet."</string>

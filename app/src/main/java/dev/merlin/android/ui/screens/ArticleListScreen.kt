@@ -154,6 +154,7 @@ fun ArticleListScreen(
     var tagsArticleId by remember { mutableStateOf<Int?>(null) }
     var showAddSheet by remember { mutableStateOf(false) }
     var showTagFilterSheet by remember { mutableStateOf(false) }
+    var showApps by remember { mutableStateOf(false) }
     var showTagSheet by remember { mutableStateOf(false) }
     /** Tag, dessen „Verschieben nach…“-Sheet bzw. Lösch-Bestätigung offen ist (langes Drücken in der Tag-Liste). */
     var tagToMove by remember { mutableStateOf<Tag?>(null) }
@@ -452,6 +453,7 @@ fun ArticleListScreen(
                         onToggleArchivedInTagView = viewModel::toggleShowArchivedInTagView,
                         onReminders = onRemindersClick,
                         onSettings = onSettingsClick,
+                        onApps = { showApps = true },
                         onToggleCardView = { viewModel.setIsCardView(!isCardView) },
                         onAppTour = { viewModel.setTourDone(false) },
                         onSearch = { searchVisible = true },
@@ -572,6 +574,10 @@ fun ArticleListScreen(
             onDeleteTag = { tag -> tagToDelete = tag },
             onDismiss = { showTagSheet = false },
         )
+    }
+
+    if (showApps) {
+        MerlinAppsSheet(webUrl = viewModel.webUrl, onDismiss = { showApps = false })
     }
 
     if (showTagFilterSheet) {

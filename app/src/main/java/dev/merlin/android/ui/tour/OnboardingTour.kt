@@ -530,9 +530,9 @@ private fun TourCard(
  * Store-Seiten der Erweiterungen. iOS wird hier bewusst nicht genannt (Store-Regeln zu
  * anderen Mobilplattformen). Der AMO-Link hat keine Sprache im Pfad, AMO wählt sie selbst.
  */
-private const val FIREFOX_ADDON_URL = "https://addons.mozilla.org/firefox/addon/merlin-leseliste/"
-private const val THUNDERBIRD_ADDON_URL = "https://addons.thunderbird.net/thunderbird/addon/merlin/"
-private const val EDGE_ADDON_URL =
+internal const val FIREFOX_ADDON_URL = "https://addons.mozilla.org/firefox/addon/merlin-leseliste/"
+internal const val THUNDERBIRD_ADDON_URL = "https://addons.thunderbird.net/thunderbird/addon/merlin/"
+internal const val EDGE_ADDON_URL =
     "https://microsoftedge.microsoft.com/addons/detail/merlin-leseliste/lmjhhgkmajnifnbjpoadmholldfafhjg"
 
 /**
@@ -564,7 +564,7 @@ private fun CrossPromoList(webUrl: String?, accent: Color, modifier: Modifier = 
     }
 }
 
-private fun shareLink(context: Context, url: String, title: String) {
+internal fun shareLink(context: Context, url: String, title: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
     runCatching {
         context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
