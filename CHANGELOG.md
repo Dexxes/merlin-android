@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- The app starts with the saved article list right away and updates it from the server
+  afterwards, instead of keeping the splash screen up until the server answered.
+- Saved text articles open immediately; the server's state follows in the background.
 - The app tour now also offers to share the link to the Firefox add-on.
 - Settings are a short overview with subpages; every row shows the current state.
 - Merlin detects by itself whether the server is the Nextcloud app or the standalone
@@ -16,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   highlights and pending changes from the device (like iOS).
 
 ### Added
+- Unread articles and their images are fetched in the background about every three hours,
+  so they are available offline without opening the app (images only on Wi-Fi if that
+  option is on; off when articles are not saved offline).
 - Updates from GitHub (Settings → About, on by default): Merlin checks for a new release
   once a day or on demand, downloads the APK and opens the Android installer. Android 7 or
   later; not in the Google Play build.

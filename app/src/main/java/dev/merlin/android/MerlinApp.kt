@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import dev.merlin.android.data.ArticleSyncWorker
 import dev.merlin.android.data.ReminderSyncWorker
 import javax.inject.Inject
 
@@ -25,6 +26,7 @@ class MerlinApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         ReminderSyncWorker.schedule(this)
+        ArticleSyncWorker.schedule(this)
     }
 
     override val workManagerConfiguration: Configuration

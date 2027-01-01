@@ -10,6 +10,12 @@ interface ArticleDao {
     @Query("SELECT * FROM articles")
     suspend fun getAll(): List<ArticleEntity>
 
+    @Query("SELECT * FROM articles WHERE id = :id")
+    suspend fun getById(id: Int): ArticleEntity?
+
+    @Query("DELETE FROM articles WHERE cachedAt < :cutoffMillis")
+    suspend fun deleteCachedBefore(cutoffMillis: Long)
+
     @Upsert
     suspend fun upsertAll(entities: List<ArticleEntity>)
 

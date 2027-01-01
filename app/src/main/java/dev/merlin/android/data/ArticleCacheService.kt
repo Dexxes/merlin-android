@@ -5,8 +5,10 @@ import dev.merlin.android.models.ArticleFilter
 import dev.merlin.android.tts.OfflineAudioStore
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
@@ -47,28 +49,52 @@ class ArticleCacheService @Inject constructor(
         filter: ArticleFilter,
         tagScope: Set<Int>?,
         showArchivedForTag: Boolean = false,
-    ): List<Article> = mutex.withLock {
-        evictExpiredInternal()
-        val matching = articleDao.getAll()
-            .mapNotNull { decode(it.json) }
-            .filter { filter.matches(it, tagScope, showArchivedForTag) }
-        if (tagScope != null) return@withLock matching.sortedByDescending { it.createdAt }
-        when (filter.kind) {
-            ArticleFilter.Kind.CONTINUE -> matching.sortedByDescending { it.scrollUpdatedAt }
-            ArticleFilter.Kind.FAVORITES -> matching.sortedByDescending { it.favoritedAt ?: "" }
-            ArticleFilter.Kind.ARCHIVE -> matching.sortedByDescending { it.archivedAt ?: "" }
-            ArticleFilter.Kind.UNREAD -> matching.sortedByDescending { it.createdAt }
+    ): List<Article> = withContext(Dispatchers.Default) {
+        mutex.withLock {
+            evictExpiredInternal()
+            val matching = articleDao.getAll()
+                .mapNotNull { decode(it.json) }
+                .filter { filter.matches(it, tagScope, showArchivedForTag) }
+            if (tagScope != null) return@withLock matching.sortedByDescending { it.createdAt }
+            when (filter.kind) {
+                ArticleFilter.Kind.CONTINUE -> matching.sortedByDescending { it.scrollUpdatedAt }
+                ArticleFilter.Kind.FAVORITES -> matching.sortedByDescending { it.favoritedAt ?: "" }
+                ArticleFilter.Kind.ARCHIVE -> matching.sortedByDescending { it.archivedAt ?: "" }
+                ArticleFilter.Kind.UNREAD -> matching.sortedByDescending { it.createdAt }
+            }
         }
     }
 
     /** Alle gecachten Artikel, unabhängig von Filter und Archiv-Status. */
-    suspend fun loadAllCached(): List<Article> = mutex.withLock {
-        evictExpiredInternal()
-        articleDao.getAll().mapNotNull { decode(it.json) }
+    suspend fun loadAllCached(): List<Article> = withContext(Dispatchers.Default) {
+        mutex.withLock {
+            evictExpiredInternal()
+            articleDao.getAll().mapNotNull { decode(it.json) }
+        }
     }
 
-    /** Einzelner gecachter Artikel (Reader offline, Deep-Link). */
-    suspend fun article(id: Int): Article? = loadAllCached().firstOrNull { it.id == id }
+    /** Einzelner gecachter Artikel (Reader, Deep-Link), ohne den übrigen Cache zu lesen. */
+    suspend fun article(id: Int): Article? = withContext(Dispatchers.Default) {
+        mutex.withLock {
+            evictExpiredInternal()
+            articleDao.getById(id)?.let { decode(it.json) }
+        }
+    }
+
+    /**
+     * Wirft Einträge weg, die laut [filter] in der Liste stünden, die der Server aber nicht (mehr)
+     * liefert (anderswo archiviert oder gelöscht). Nur aufrufen, wenn [serverIds] die VOLLSTÄNDIGE
+     * Server-Liste zu [filter] ist, sonst gingen ältere Artikel verloren.
+     */
+    suspend fun removeMissing(filter: ArticleFilter, serverIds: Set<Int>) = withContext(Dispatchers.Default) {
+        mutex.withLock {
+            val stale = articleDao.getAll()
+                .mapNotNull { decode(it.json) }
+                .filter { filter.matches(it, null, false) && it.id !in serverIds }
+                .map { it.id }
+            if (stale.isNotEmpty()) articleDao.deleteByIds(stale)
+        }
+    }
 
     /**
      * Merged einen Batch von Artikeln in den Cache. Setzt `cachedAt` für jeden
@@ -79,13 +105,15 @@ class ArticleCacheService @Inject constructor(
         if (articles.isEmpty()) return
         // Archivierte Artikel behalten kein Offline-Audio.
         articles.filter { it.isArchived }.forEach { offlineAudioStore.remove(it.id) }
-        mutex.withLock {
-            val now = System.currentTimeMillis()
-            articleDao.upsertAll(
-                // supportBox nie persistieren: Login-Status/Akzentfarbe können sich ändern, die Box wird bei
-                // jedem Einzelabruf frisch vom Server geliefert (siehe Article.supportBox).
-                articles.map { ArticleEntity(id = it.id, json = json.encodeToString(it.copy(supportBox = null)), cachedAt = now) },
-            )
+        withContext(Dispatchers.Default) {
+            mutex.withLock {
+                val now = System.currentTimeMillis()
+                articleDao.upsertAll(
+                    // supportBox nie persistieren: Login-Status/Akzentfarbe können sich ändern, die Box wird bei
+                    // jedem Einzelabruf frisch vom Server geliefert (siehe Article.supportBox).
+                    articles.map { ArticleEntity(id = it.id, json = json.encodeToString(it.copy(supportBox = null)), cachedAt = now) },
+                )
+            }
         }
     }
 
@@ -113,10 +141,7 @@ class ArticleCacheService @Inject constructor(
     private suspend fun evictExpiredInternal() {
         val retentionDays = preferencesStore.getCacheRetentionDays()
         val cutoffMillis = System.currentTimeMillis() - retentionDays * 86_400_000L
-        val expiredIds = articleDao.getAll().mapNotNull { entity ->
-            if (entity.cachedAt < cutoffMillis) entity.id else null
-        }
-        if (expiredIds.isNotEmpty()) articleDao.deleteByIds(expiredIds)
+        articleDao.deleteCachedBefore(cutoffMillis)
     }
 
     private fun decode(value: String): Article? = runCatching { json.decodeFromString<Article>(value) }.getOrNull()
