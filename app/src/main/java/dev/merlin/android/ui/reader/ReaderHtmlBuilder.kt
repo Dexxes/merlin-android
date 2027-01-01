@@ -9,6 +9,7 @@ import dev.merlin.android.models.Article
 import dev.merlin.android.models.Highlight
 import dev.merlin.android.models.ReaderTheme
 import dev.merlin.android.models.SupportBox
+import dev.merlin.android.tts.TtsLanguage
 import dev.merlin.android.viewmodel.ArticleReaderViewModel
 import java.util.Locale
 
@@ -306,8 +307,10 @@ object ReaderHtmlBuilder {
             "<div class=\"merlin-poster-top\">$siteHtml$tagHtml</div>"
         } else ""
 
+        // WebView trennt nur mit passendem `lang`.
+        val lang = TtsLanguage.detect(article.hyphenationContext, Locale.getDefault().language)
         val excerptHtml = if (!article.excerpt.isNullOrBlank()) {
-            "<div class=\"merlin-poster-excerpt\">${escapeHtml(article.excerpt)}</div>"
+            "<div class=\"merlin-poster-excerpt\" lang=\"$lang\">${escapeHtml(article.excerpt)}</div>"
         } else ""
 
         // Metazeile „Von Max Muster · 4 min · 24.09.26“ (iOS: `metaLineRow`). Der Autor weicht bei
@@ -360,7 +363,7 @@ object ReaderHtmlBuilder {
             <div id="merlin-header">
               <div class="merlin-poster">
                 $toplineHtml
-                <div class="merlin-poster-title">${escapeHtml(article.displayTitle)}</div>
+                <div class="merlin-poster-title" lang="$lang">${escapeHtml(article.displayTitle)}</div>
                 $excerptHtml
                 $metaHtml
               </div>
@@ -485,7 +488,10 @@ object ReaderHtmlBuilder {
               font-size: ${titleSize}px; font-weight: 800; letter-spacing: -1px; line-height: 1.15;
               overflow-wrap: break-word; hyphens: auto;
             }
-            .merlin-poster-excerpt { font-size: ${appearance.fontSize}px; font-weight: 500; line-height: 1.35; }
+            .merlin-poster-excerpt {
+              font-size: ${appearance.fontSize}px; font-weight: 500; line-height: 1.35;
+              overflow-wrap: break-word; hyphens: auto;
+            }
             /* Niemals zweizeilig: der Autor weicht zuerst (einzeilig abgeschnitten, Tipp zeigt
                dann den vollen Namen), Lesezeit und Datum behalten ihre Breite. */
             .merlin-poster-meta {

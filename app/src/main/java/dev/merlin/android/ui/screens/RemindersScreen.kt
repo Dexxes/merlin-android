@@ -44,6 +44,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import dev.merlin.android.R
 import dev.merlin.android.models.Reminder
 import dev.merlin.android.ui.appLocale
+import dev.merlin.android.ui.components.hyphenated
 import dev.merlin.android.viewmodel.RemindersViewModel
 import java.text.DateFormat
 import java.util.Date
@@ -212,7 +213,7 @@ private fun ReminderRow(
                 ) {
                     Text(
                         text = reminder.articleTitle,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.hyphenated(reminder.articleTitle),
                         maxLines = 2,
                     )
                     Text(

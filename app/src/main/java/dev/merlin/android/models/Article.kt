@@ -117,6 +117,10 @@ data class Article(
     val displayTitle: String
         get() = title.ifEmpty { url }
 
+    /** Text, aus dem die Sprache für die Silbentrennung erkannt wird. */
+    val hyphenationContext: String
+        get() = "$title ${excerpt.orEmpty()}"
+
     /**
      * true für PDF-Artikel: der Server speichert nur die Quell-URL (`category == "PDF"`), die PDF
      * wird beim Öffnen von dort geladen (siehe `PdfReaderView`/`PdfCacheService`). Fallback auf die
