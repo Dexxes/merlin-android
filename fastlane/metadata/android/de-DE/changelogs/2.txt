@@ -1,0 +1,5 @@
+• Neu: Merlin kann auf Wunsch neue Versionen von GitHub laden und installieren (Einstellungen → Über)
+• Lesestatistik mit Karte
+• Übersichtlichere Einstellungen
+• Vorlesen auch offline
+• Abo-Logins teilen

@@ -14,8 +14,10 @@ android {
         applicationId = "merlin.android"
         minSdk = 23
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.3"
+        // Update-Prüfung gegen GitHub (update/AppUpdater.kt); im Build-Typ "play" aus.
+        buildConfigField("boolean", "SELF_UPDATE", "true")
     }
 
     // Release-Signatur nur, wenn der Schlüssel per Umgebungsvariable übergeben wird (GitHub Actions,
@@ -46,6 +48,13 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // Für das App-Bundle bei Google Play (`./gradlew bundlePlay`): wie release, aber ohne
+        // Selbst-Update, das Play verbietet (siehe src/play/AndroidManifest.xml).
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
         }
     }
 

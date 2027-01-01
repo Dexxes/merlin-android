@@ -81,6 +81,7 @@ import dev.merlin.android.ui.reader.TypographyControls
 import dev.merlin.android.ui.reader.fontLabel
 import dev.merlin.android.ui.reader.themeLabel
 import dev.merlin.android.viewmodel.AppearanceViewModel
+import dev.merlin.android.update.UpdateState
 import dev.merlin.android.viewmodel.SettingsViewModel
 
 /** Unterseiten der Einstellungen; „Zugangsdaten für Websites“ ist ein eigener Screen. */
@@ -499,6 +500,7 @@ private fun AboutPage(viewModel: SettingsViewModel) {
         ContactDeveloperLink()
         SourceCodeLink()
     }
+    if (viewModel.supportsSelfUpdate) UpdateSection(viewModel)
     SectionHeader(stringResource(R.string.settings_developer_sectionHeader))
     SettingsCard {
         SettingsToggleRow(stringResource(R.string.settings_developer_modeToggle), developerMode) {
@@ -510,6 +512,35 @@ private fun AboutPage(viewModel: SettingsViewModel) {
             Text("nextcloud: ${viewModel.supportsNextcloudOnlyFeatures}", style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+@Composable
+private fun UpdateSection(viewModel: SettingsViewModel) {
+    val enabled by viewModel.preferencesStore.updateChecksEnabled.collectAsState(initial = true)
+    val state by viewModel.updateState.collectAsState()
+
+    SectionHeader(stringResource(R.string.android_update_sectionHeader))
+    SettingsCard {
+        SettingsToggleRow(stringResource(R.string.android_update_toggle), enabled) {
+            viewModel.setUpdateChecksEnabled(it)
+        }
+        if (enabled) {
+            OutlinedButton(
+                onClick = { viewModel.checkForUpdate() },
+                enabled = state !is UpdateState.Checking,
+            ) {
+                Text(stringResource(R.string.android_update_checkButton))
+            }
+            val result = when (state) {
+                UpdateState.Checking -> R.string.android_update_checking
+                UpdateState.UpToDate -> R.string.android_update_upToDate
+                UpdateState.CheckFailed -> R.string.android_update_checkFailed
+                else -> null
+            }
+            result?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+    Footer(stringResource(R.string.android_update_footer))
 }
 
 // MARK: – Bausteine

@@ -59,6 +59,8 @@ class PreferencesStore @Inject constructor(
         val RESUME_ON_OPEN = booleanPreferencesKey("resume_on_open")
         val PREFETCH_WIFI_ONLY = booleanPreferencesKey("prefetch_images_wifi_only")
         val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
+        val UPDATE_CHECKS = booleanPreferencesKey("update_checks")
+        val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
         val IS_CARD_VIEW = booleanPreferencesKey("is_card_view")
         val HIDE_ARCHIVED_IN_TAG_VIEW = booleanPreferencesKey("hide_archived_in_tag_view")
         val REMINDER_EVENING = stringPreferencesKey("reminder_evening_time")
@@ -202,6 +204,15 @@ class PreferencesStore @Inject constructor(
 
     val developerMode: Flow<Boolean> = dataStore.data.map { it[Keys.DEVELOPER_MODE] ?: false }
     suspend fun setDeveloperMode(value: Boolean) = dataStore.edit { it[Keys.DEVELOPER_MODE] = value }
+
+    /**
+     * Update-Prüfung gegen GitHub, je Gerät, nicht server-synchronisiert. Ab Werk an; vor der
+     * Aufnahme bei F-Droid wieder ausschalten (siehe FDROID.md).
+     */
+    val updateChecksEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.UPDATE_CHECKS] ?: true }
+    suspend fun setUpdateChecksEnabled(value: Boolean) = dataStore.edit { it[Keys.UPDATE_CHECKS] = value }
+    val lastUpdateCheck: Flow<Long> = dataStore.data.map { it[Keys.LAST_UPDATE_CHECK] ?: 0L }
+    suspend fun setLastUpdateCheck(millis: Long) = dataStore.edit { it[Keys.LAST_UPDATE_CHECK] = millis }
 
     /**
      * Anzahl Tage, die Artikel offline (im lokalen Room-Cache) vorgehalten werden,

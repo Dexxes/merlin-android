@@ -23,12 +23,27 @@ hochgeladen werden.
 
 ## Jedes Release
 
-1. `versionCode` und `versionName` in `app/build.gradle.kts` erhöhen.
+1. `versionCode` und `versionName` in `app/build.gradle.kts` erhöhen. Der Tag muss `v<versionName>` heißen,
+   sonst bricht der Workflow ab.
 2. `fastlane/metadata/android/{de-DE,en-US}/changelogs/<versionCode>.txt` anlegen (max. 500 Zeichen).
 3. Auf `main` taggen und pushen: `git tag v<versionName> && git push origin v<versionName>`.
    Der Workflow `release.yml` hängt `merlin-<versionName>.apk` an das Release.
 
 F-Droid erkennt neue Tags danach selbst.
+
+## Update-Prüfung in der App
+
+Die App kann neue Releases selbst von GitHub laden (`update/AppUpdater.kt`). Der Schalter unter
+*Einstellungen → Über* ist derzeit **ab Werk an**.
+
+**Vor dem Antrag bei F-Droid ausschalten:** F-Droid erlaubt Selbst-Updates nur nach ausdrücklicher
+Zustimmung. Dazu den Default in `data/PreferencesStore.kt` (`updateChecksEnabled`) und den
+`initial`-Wert in `SettingsScreen.kt` auf `false` setzen, `PRIVACY.md` anpassen und die Funktion im
+Antrag erwähnen.
+
+Google Play verbietet Selbst-Updates. Das App-Bundle dafür mit `./gradlew bundlePlay` bauen, nicht
+mit `bundleRelease`: Der Build-Typ `play` hat weder die Funktion noch die Berechtigung
+`REQUEST_INSTALL_PACKAGES`.
 
 ## Einmalig: Antrag bei F-Droid
 
