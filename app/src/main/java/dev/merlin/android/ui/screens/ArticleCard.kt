@@ -71,6 +71,7 @@ import dev.merlin.android.models.Tag
 import dev.merlin.android.share.rememberArticleSharer
 import dev.merlin.android.ui.components.SwipeAction
 import dev.merlin.android.ui.components.SwipeActionsRow
+import dev.merlin.android.ui.components.hyphenated
 
 private val FavoriteYellow = Color(0xFFFFC107)
 private val LockOrange = Color(0xFFFF9500)
@@ -365,7 +366,7 @@ private fun TitleLine(article: Article, maxLines: Int, modifier: Modifier = Modi
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
         Text(
             text = article.displayTitle,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.hyphenated(article.hyphenationContext),
             fontWeight = FontWeight.SemiBold,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
