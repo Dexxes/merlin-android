@@ -73,7 +73,7 @@ fun SetupScreen(
         topBar = {
             Spacer(Modifier.weight(1f))
             TextButton(onClick = viewModel::skip, enabled = !state.isSaving) {
-                Text(stringResource(R.string.firstRun_article_later))
+                Text(stringResource(R.string.firstRun_setup_skip))
             }
         },
         bottom = if (!state.isLoaded) {
@@ -244,7 +244,7 @@ private fun AccentColorDots(selectedHex: String, onPick: (String) -> Unit) {
     }
 }
 
-/** Name zu einer Farbe aus [ACCENT_COLORS]; `null`, wenn es dafür keinen Text gibt (Indigo). */
+/** Name zu einer Farbe aus [ACCENT_COLORS]; `null` für unbekannte Farben. */
 @Composable
 private fun accentColorName(hex: String): String? = when (hex) {
     "#FF3B30" -> stringResource(R.string.articleReader_quote_color_red)
@@ -253,5 +253,6 @@ private fun accentColorName(hex: String): String? = when (hex) {
     "#34C759" -> stringResource(R.string.articleReader_quote_color_green)
     "#007AFF" -> stringResource(R.string.articleReader_quote_color_blue)
     "#AF52DE" -> stringResource(R.string.articleReader_quote_color_violet)
+    "#5856D6" -> stringResource(R.string.firstRun_setup_colorIndigo)
     else -> null
 }
