@@ -67,6 +67,8 @@ class PreferencesStore @Inject constructor(
         val REMINDER_NEXT_WEEK = stringPreferencesKey("reminder_next_week_time")
         val REMINDERS_SYNCED = booleanPreferencesKey("reminders_synced")
         val TOUR_DONE = booleanPreferencesKey("tour_done")
+        val STATS_PLACES = booleanPreferencesKey("stats_places")
+        val STATS_PENDING = stringPreferencesKey("stats_pending_events")
         val EXCLUDED_TAG_IDS = stringPreferencesKey("excluded_tag_ids")
         val EXPANDED_TAG_IDS = stringPreferencesKey("expanded_tag_ids")
         val CACHE_RETENTION_DAYS = intPreferencesKey("cache_retention_days")
@@ -416,6 +418,21 @@ class PreferencesStore @Inject constructor(
             reminderWeekendTime = prefs.reminderTimes().weekend,
             reminderNextWeekTime = prefs.reminderTimes().nextWeek,
         )
+    }
+
+    // ── Lesestatistik ───────────────────────────────────────────────────────
+    /** Ob dieses Gerät Orte für die Statistik erfasst (braucht die Standort-Berechtigung). */
+    val statsPlaces: Flow<Boolean> = dataStore.data.map { it[Keys.STATS_PLACES] ?: false }
+
+    suspend fun setStatsPlaces(enabled: Boolean) {
+        dataStore.edit { it[Keys.STATS_PLACES] = enabled }
+    }
+
+    /** JSON der noch nicht zugestellten Meldungen, siehe StatsService. */
+    suspend fun pendingStatsEvents(): String = dataStore.data.first()[Keys.STATS_PENDING].orEmpty()
+
+    suspend fun setPendingStatsEvents(json: String) {
+        dataStore.edit { it[Keys.STATS_PENDING] = json }
     }
 }
 

@@ -8,6 +8,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.merlin.android.network.MerlinApi
+import dev.merlin.android.stats.ArchiveBody
+import dev.merlin.android.stats.StatsContext
+import dev.merlin.android.stats.StatsService
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,6 +47,7 @@ class OfflineMutationQueue @Inject constructor(
     private val articleCacheService: ArticleCacheService,
     private val imageCacheService: ImageCacheService,
     private val json: Json,
+    private val statsService: StatsService,
 ) {
     private val mutex = Mutex()
 
@@ -52,10 +56,19 @@ class OfflineMutationQueue @Inject constructor(
 
     suspend fun isEmpty(): Boolean = mutationDao.count() == 0
 
-    suspend fun enqueueToggleArchive(articleId: Int) = mutex.withLock {
-        mutationDao.insert(
-            PendingMutationEntity(id = UUID.randomUUID().toString(), articleId = articleId, kind = PendingMutationKind.TOGGLE_ARCHIVE),
-        )
+    /** Merkt sich Zeitpunkt und Ort des Tippens für die Statistik, nicht den des Nachsendens. */
+    suspend fun enqueueToggleArchive(articleId: Int) {
+        val context = json.encodeToString(statsService.context())
+        mutex.withLock {
+            mutationDao.insert(
+                PendingMutationEntity(
+                    id = UUID.randomUUID().toString(),
+                    articleId = articleId,
+                    kind = PendingMutationKind.TOGGLE_ARCHIVE,
+                    contextJson = context,
+                ),
+            )
+        }
     }
 
     suspend fun enqueueToggleFavorite(articleId: Int) = mutex.withLock {
@@ -165,7 +178,8 @@ class OfflineMutationQueue @Inject constructor(
     private suspend fun execute(articleId: Int, mutation: PendingMutationEntity) {
         when (mutation.kind) {
             PendingMutationKind.TOGGLE_ARCHIVE -> {
-                api.toggleArchive(articleId)
+                val context = mutation.contextJson?.let { runCatching { json.decodeFromString<StatsContext>(it) }.getOrNull() }
+                api.toggleArchive(articleId, ArchiveBody(context))
                 refreshArticle(articleId)
             }
             PendingMutationKind.TOGGLE_FAVORITE -> {

@@ -14,6 +14,7 @@ import dev.merlin.android.data.ReminderService
 import dev.merlin.android.data.UnsupportedSiteException
 import dev.merlin.android.data.assertSupported
 import dev.merlin.android.data.createCheckedArticle
+import dev.merlin.android.stats.StatsService
 import dev.merlin.android.data.userMessage
 import dev.merlin.android.models.Tag
 import dev.merlin.android.models.TagTree
@@ -82,7 +83,11 @@ class ShareViewModel @Inject constructor(
     private val json: Json,
     private val reminderService: ReminderService,
     val preferencesStore: PreferencesStore,
+    private val statsService: StatsService,
 ) : ViewModel() {
+
+    /** Standortmessung ab dem Öffnen, damit GPS beim Speichern fertig ist (nur wenn Orte an sind). */
+    private val location = statsService.measure()
 
     enum class Mode { ONBOARDING, EXTRACTING, STAGING, SAVING, UPLOADING, ERROR, RATE_LIMITED }
 
@@ -360,6 +365,7 @@ class ShareViewModel @Inject constructor(
     private suspend fun saveArticle(url: String, tagIds: List<Int>, remindAtMillis: Long?) {
         try {
             val article = api.createCheckedArticle(url, tagIds)
+            statsService.reportLocation(article.id, "save", location)
             if (remindAtMillis != null) {
                 // Scheitert nur die Erinnerung, bleibt der Artikel gespeichert.
                 try {
@@ -370,6 +376,8 @@ class ShareViewModel @Inject constructor(
                     return
                 }
             }
+            // Solange der Dialog sichtbar ist, darf gemessen werden.
+            statsService.awaitLocation(location, LOCATION_WAIT_MS)
             finish()
         } catch (e: HttpException) {
             when (e.code()) {
@@ -469,6 +477,7 @@ class ShareViewModel @Inject constructor(
     }
 
     companion object {
+        private const val LOCATION_WAIT_MS = 4_000L
         private const val PREFS_NAME = "merlin_share"
         private const val KEY_COMPRESSION = "shareImageCompression"
 

@@ -17,6 +17,7 @@ import dev.merlin.android.data.PreferencesStore
 import dev.merlin.android.data.SettingsSyncQueue
 import dev.merlin.android.data.assertSupported
 import dev.merlin.android.data.createCheckedArticle
+import dev.merlin.android.stats.StatsService
 import dev.merlin.android.data.userMessage
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.ArticleFilter
@@ -95,6 +96,7 @@ class ArticlesViewModel @Inject constructor(
     private val hapticUtil: HapticUtil,
     private val credentialsStore: CredentialsStore,
     private val settingsSyncQueue: SettingsSyncQueue,
+    private val statsService: StatsService,
 ) : ViewModel() {
 
     /** Auf dem Gerät gespeicherte Vorlese-Audios (Zeichen in Karte und Liste). */
@@ -814,6 +816,7 @@ class ArticlesViewModel @Inject constructor(
         val resolvedIds = resolveTagIds(pendingTagNames, newTagParentId)
         val allIds = withParentOf(tagIds + resolvedIds, newTagParentId.takeIf { resolvedIds.isNotEmpty() })
         val article = api.createCheckedArticle(url, allIds.toList())
+        statsService.reportLocation(article.id, "save")
         _slideInIds.value = _slideInIds.value + article.id
         _articles.value = listOf(article) + _articles.value
         _counts.value = _counts.value.let { it.copy(pages = it.pages.copy(total = it.pages.total + 1)) }
@@ -958,7 +961,7 @@ class ArticlesViewModel @Inject constructor(
         hapticUtil.mediumTap() // Äquivalent zu HapticFeedback.mediumTap() in ArticlesViewModel.swift (toggleArchive)
 
         try {
-            api.toggleArchive(article.id)
+            statsService.toggleArchive(article.id)
             val updated = api.getArticle(article.id)
             applyListMembership(updated)
             articleCacheService.upsert(updated)

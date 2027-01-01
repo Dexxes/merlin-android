@@ -2,7 +2,7 @@
 
 *English version below.*
 
-Stand: 22. November 2026
+Stand: 1. Januar 2027
 
 ## Kurz gesagt
 
@@ -37,6 +37,8 @@ Die App überträgt alle Inhalte ausschließlich an den Server, den du selbst ei
 - Einstellungen der App
 - Zugangsdaten für Abos von Nachrichtenseiten, wenn du sie hinterlegst. Der Server nutzt sie nur, um sich bei der jeweiligen Seite anzumelden.
 - Einstellungen für Share-Links, wenn du einen Artikel öffentlich teilst
+- Angaben für die Lesestatistik: Gerätetyp, Zeitpunkt und Dauer deiner Lesesitzungen und der Lesefortschritt. Die Statistik ist in den Server-Einstellungen abschaltbar.
+- deinen Standort beim Speichern, Archivieren und Lesen, mit voller GPS-Genauigkeit, **nur wenn du „Orte auf diesem Gerät erfassen“ einschaltest** (ab Werk aus). Gespeicherte Orte kannst du in der Statistik jederzeit löschen.
 
 Die Verbindung ist mit HTTPS verschlüsselt. Wie lange dein Server Daten speichert und wie du sie löschst, legt der Betreiber des Servers fest.
 
@@ -44,6 +46,7 @@ Die Verbindung ist mit HTTPS verschlüsselt. Wie lange dein Server Daten speiche
 
 Einige Funktionen laden Inhalte direkt von anderen Anbietern. Diese sehen dabei deine IP-Adresse und die übliche technische Anfrage.
 
+- **Karte in der Lesestatistik:** Sind Orte erfasst, lädt die App die Kartenbilder von der OpenStreetMap Foundation (tile.openstreetmap.org). Diese sieht dabei deine IP-Adresse und welchen Kartenausschnitt du ansiehst, also die Gegend deiner Orte. Es gilt ihre [Datenschutzerklärung](https://osmfoundation.org/wiki/Privacy_Policy).
 - **Bilder in Artikeln:** Sie werden von den Websites geladen, aus denen die Artikel stammen.
 - **YouTube-Videos:** Das Vorschaubild kommt von `i.ytimg.com`, das Video selbst wird erst geladen, wenn du es antippst, und läuft dann über `youtube-nocookie.com`. Dabei gilt die Datenschutzerklärung von Google.
 - **Videos aus Mediatheken und in Artikeln:** Videos von ARD, ZDF, 3sat und Arte sowie Videos im Artikeltext werden direkt von den Servern der Anbieter gestreamt, sobald du sie abspielst.
@@ -52,8 +55,8 @@ Einige Funktionen laden Inhalte direkt von anderen Anbietern. Diese sehen dabei 
 
 ## Was die App nicht tut
 
-- kein Tracking und keine Werbung, und keine Weitergabe oder kein Verkauf von Daten
-- keine Analyse des Nutzungsverhaltens und keine Absturzberichte an den Entwickler
+- kein Tracking durch den Entwickler und keine Werbung, und keine Weitergabe oder kein Verkauf von Daten
+- keine Analyse des Nutzungsverhaltens durch den Entwickler und keine Absturzberichte an ihn (die Lesestatistik liegt nur auf deinem Server)
 - kein Konto beim Entwickler: Konten gibt es nur auf deinem eigenen Server
 
 ## Berechtigungen
@@ -61,6 +64,7 @@ Einige Funktionen laden Inhalte direkt von anderen Anbietern. Diese sehen dabei 
 - **Internet und Netzwerkstatus:** für die Verbindung zu deinem Server und zum Erkennen, wann offline gespeicherte Änderungen übertragen werden können
 - **Mitteilungen, exakte Wecker, Start nach dem Hochfahren:** für Erinnerungen an Artikel
 - **Vibration:** für haptische Rückmeldungen
+- **Standort (ungefähr und genau):** nur für die Orte in der Lesestatistik, erst wenn du sie einschaltest. Die App fragt den Standort nur ab, während du sie oder den Teilen-Dialog benutzt.
 - **Speicher (nur Android 9 und älter):** um ein Bild der Zitat-Tafel unter „Bilder/Merlin“ zu speichern, wenn du „Bild speichern“ wählst. Ab Android 10 braucht die App dafür keine Berechtigung.
 
 Du kannst die Berechtigung für Mitteilungen jederzeit in den Android-Einstellungen widerrufen.
@@ -77,7 +81,7 @@ Wenn sich die App ändert, wird diese Erklärung angepasst. Die jeweils aktuelle
 
 # Privacy Policy – Merlin for Android
 
-Last updated: November 22, 2026
+Last updated: January 1, 2027
 
 ## In short
 
@@ -112,6 +116,8 @@ The app sends all content only to the server you enter yourself. This includes:
 - app settings
 - login credentials for news site subscriptions, if you add them. The server uses them only to log in to that site.
 - share link settings, if you share an article publicly
+- data for the reading statistics: kind of device, time and length of your reading sessions and the reading progress. Statistics can be switched off; the setting is stored on the server.
+- your location when you save, archive and read, at full GPS accuracy, **only if you switch on “Record places on this device”** (off by default). You can delete recorded places in the statistics at any time.
 
 The connection is encrypted with HTTPS. How long your server keeps data and how you delete it is up to whoever runs the server.
 
@@ -119,6 +125,7 @@ The connection is encrypted with HTTPS. How long your server keeps data and how 
 
 Some features load content directly from other providers. They see your IP address and the usual technical request.
 
+- **Map in the reading statistics:** if places are recorded, the app loads the map images from the OpenStreetMap Foundation (tile.openstreetmap.org). It sees your IP address and which part of the map you look at, which is the area of your places. Its [privacy policy](https://osmfoundation.org/wiki/Privacy_Policy) applies.
 - **Images in articles:** they are loaded from the websites the articles come from.
 - **YouTube videos:** the preview image comes from `i.ytimg.com`; the video itself loads only when you tap it and then plays through `youtube-nocookie.com`. Google's privacy policy applies.
 - **Videos from broadcaster media libraries and in articles:** videos from ARD, ZDF, 3sat and Arte, and videos inside article text, are streamed directly from the providers' servers once you play them.
@@ -128,7 +135,7 @@ Some features load content directly from other providers. They see your IP addre
 ## What the app does not do
 
 - no tracking and no advertising, and no sharing or selling of data
-- no usage analytics and no crash reports sent to the developer
+- no usage analytics for the developer and no crash reports sent to them (the reading statistics stay on your server)
 - no account with the developer: accounts exist only on your own server
 
 ## Permissions
@@ -136,6 +143,7 @@ Some features load content directly from other providers. They see your IP addre
 - **Internet and network state:** to connect to your server and to know when changes saved offline can be sent
 - **Notifications, exact alarms, run at startup:** for article reminders
 - **Vibration:** for haptic feedback
+- **Location (approximate and precise):** only for the places in the reading statistics, and only once you switch them on. The app asks for the location only while you are using it or the share dialog.
 - **Storage (Android 9 and older only):** to save a quote card image to Pictures/Merlin when you choose "Save Image". From Android 10 on, the app needs no permission for this.
 
 You can revoke the notification permission at any time in Android settings.
