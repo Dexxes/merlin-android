@@ -17,6 +17,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # Die App vergleicht ihre versionName mit dem Tag; passen beide nicht, bietet sie
+      # dasselbe Update immer wieder an.
+      - name: Tag mit versionName vergleichen
+        run: |
+          version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zu versionName $version."; exit 1
+          fi
+
       - name: Signierte APK bauen
         env:
           KEYSTORE_BASE64: ${{ secrets.MERLIN_KEYSTORE_BASE64 }}

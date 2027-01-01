@@ -63,6 +63,8 @@ import dev.merlin.android.ui.screens.SettingsScreen
 import dev.merlin.android.ui.screens.StatisticsScreen
 import dev.merlin.android.ui.screens.SiteCredentialsScreen
 import dev.merlin.android.ui.theme.MerlinTheme
+import dev.merlin.android.update.AppUpdater
+import dev.merlin.android.update.UpdateDialog
 import dev.merlin.android.viewmodel.ArticlesViewModel
 import javax.inject.Inject
 
@@ -99,6 +101,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var ttsController: TtsController
 
+    @Inject
+    lateinit var appUpdater: AppUpdater
+
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private var askedForNotifications = false
 
@@ -132,6 +137,7 @@ class MainActivity : ComponentActivity() {
               SystemBarsFrame(systemBarColors, MaterialTheme.colorScheme.background) {
                 // Lade-/Fehlerdialog beim Teilen von Datei-Einträgen (siehe FileShareService).
                 FileShareHost(fileShareService)
+                UpdateDialog(appUpdater)
                 // Direkt aus dem CredentialsStore abgeleitet: sobald die Zugangsdaten weg sind
                 // (Logout/Cache leeren), erscheint das Onboarding – unabhängig davon, welcher
                 // Screen gerade offen ist oder ob Netzwerkaufrufe noch laufen/fehlschlagen.
@@ -307,6 +313,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun onStart() {
         super.onStart()
+        appUpdater.checkAutomatically()
         lifecycleScope.launch {
             reminderService.sync()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !askedForNotifications &&

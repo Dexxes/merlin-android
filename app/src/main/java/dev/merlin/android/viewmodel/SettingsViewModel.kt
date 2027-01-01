@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.merlin.android.update.AppUpdater
+import dev.merlin.android.update.UpdateState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.merlin.android.R
 import dev.merlin.android.data.ArticleCacheService
@@ -50,6 +52,7 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     val preferencesStore: PreferencesStore,
     private val credentialsStore: CredentialsStore,
+    private val appUpdater: AppUpdater,
     private val api: MerlinApi,
     private val geniosLibraryStore: GeniosLibraryStore,
     private val articleCacheService: ArticleCacheService,
@@ -181,6 +184,19 @@ class SettingsViewModel @Inject constructor(
             }
         }
     }
+
+    val supportsSelfUpdate: Boolean get() = appUpdater.isSupported
+    val updateState: StateFlow<UpdateState> = appUpdater.state
+
+    /** Einschalten prüft sofort, Ausschalten räumt einen offenen Update-Dialog weg. */
+    fun setUpdateChecksEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesStore.setUpdateChecksEnabled(enabled)
+            if (enabled) appUpdater.check() else appUpdater.dismiss()
+        }
+    }
+
+    fun checkForUpdate() = appUpdater.check()
 
     fun setOfflineAudioDays(days: Int) {
         viewModelScope.launch { preferencesStore.setOfflineAudioDays(days) }

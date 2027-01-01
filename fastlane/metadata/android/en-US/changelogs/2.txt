@@ -1,0 +1,5 @@
+• New: Merlin can download and install new versions from GitHub if you turn it on (Settings → About)
+• Reading statistics with map
+• Clearer settings
+• Read aloud works offline
+• Share subscription logins
