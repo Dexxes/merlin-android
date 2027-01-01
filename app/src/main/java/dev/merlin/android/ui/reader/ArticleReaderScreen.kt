@@ -287,6 +287,9 @@ fun ArticleReaderScreen(
     // nach dem Artikel-Load gesetzt (geräteübergreifende Last-Write-Wins-Auflösung,
     // siehe ArticleReaderViewModel). `null` = noch nicht ermittelt → Ladeindikator.
     val initialScrollProgress by viewModel.initialScrollProgress.collectAsState()
+    val supportBox by viewModel.supportBox.collectAsState()
+    val remoteScrollProgress by viewModel.remoteScrollProgress.collectAsState()
+    val isAwaitingServer by viewModel.isAwaitingServer.collectAsState()
     var showAppearanceSheet by remember { mutableStateOf(false) }
     var showFileMetadata by remember { mutableStateOf(false) }
     val shareArticle = rememberArticleSharer()
@@ -451,7 +454,8 @@ fun ArticleReaderScreen(
     // Kommentar oben). `onArticleChanged` ist ein No-Op, falls der Artikel in der Liste aktuell
     // nicht geladen ist – sicher also auch für Deep-Links/Reminder-Öffnungen.
     LaunchedEffect(article) {
-        article?.let(onArticleChanged)
+        // Der unbestätigte Cache-Stand kann älter sein als die Liste dahinter.
+        article?.takeIf { it !== viewModel.unconfirmedCache }?.let(onArticleChanged)
     }
 
     LaunchedEffect(deleted) {
@@ -745,6 +749,9 @@ fun ArticleReaderScreen(
                                                 onReaderScrollMetrics(offset, range)
                                             },
                                             transparentBackground = showsPaper,
+                                            supportBox = supportBox,
+                                            remoteScrollProgress = remoteScrollProgress,
+                                            isAwaitingServer = isAwaitingServer,
                                             savedMediaPosition = viewModel::mediaPosition,
                                             onMediaProgress = viewModel::saveMediaPosition,
                                             onFlushMediaPosition = viewModel::flushMediaPosition,

@@ -415,15 +415,18 @@ class ArticlesViewModel @Inject constructor(
         // `.task`-Block in iOS' `MerlinApp.swift` – parallel zum ersten Laden der Liste.
         settingsJob = viewModelScope.launch {
             try {
+                localDefaults.join()
+                val startFilter = _selectedFilter.value
                 val settings = runCatching { api.getSettings() }.getOrNull()
                 if (settings != null) {
                     preferencesStore.loadFromServer(settings)
                     // Wie iOS (`sharedViewModel.selectedFilter = PreferencesStore.shared.defaultFilter`):
                     // die Liste lädt parallel schon mit dem lokalen Default – hat der Server eine
                     // andere Standardansicht, wird darauf umgestellt und neu geladen.
-                    localDefaults.join()
+                    // Die Liste kann aus dem Cache schon bedienbar sein: nur umstellen, wenn
+                    // inzwischen niemand selbst eine andere Ansicht gewählt hat.
                     val serverDefault = preferencesStore.defaultFilter.first()
-                    if (serverDefault != _selectedFilter.value && _selectedTagId.value == null) {
+                    if (serverDefault != _selectedFilter.value && _selectedFilter.value == startFilter && _selectedTagId.value == null) {
                         _selectedFilter.value = serverDefault
                         load()
                     }
@@ -522,6 +525,22 @@ class ArticlesViewModel @Inject constructor(
                 }
             }
 
+            // Noch nichts zu sehen (Kaltstart): erst den gespeicherten Stand zeigen, der Server
+            // aktualisiert danach. Damit wartet auch der Splash nicht mehr auf das Netz.
+            var shownFromCache = emptyList<Article>()
+            if (_articles.value.isEmpty()) {
+                val cached = articleCacheService
+                    .loadFiltered(filter, tagId?.let { tagTree.value.scope(it) }, showArchivedForTag)
+                    .take(limit)
+                if (generation != loadGeneration) return@launch
+                if (cached.isNotEmpty()) {
+                    _articles.value = cached
+                    shownFromCache = cached
+                    // Die lokalen Einstellungen sind der letzte Server-Stand, nicht darauf warten.
+                    _settingsLoaded.value = true
+                }
+            }
+
             try {
                 // Eigener Kind-Job im supervisorScope, damit [continueOffline] gezielt nur den
                 // Netzabruf abbrechen kann, während dieser Job weiterläuft und auf den Cache zurückfällt.
@@ -536,19 +555,38 @@ class ArticlesViewModel @Inject constructor(
                     fetch.await()
                 }
                 if (generation != loadGeneration) return@launch
-                val known = _articles.value.map { it.id }.toSet()
-                _slideInIds.value = if (loadedViewKey == viewKey && known.isNotEmpty()) {
-                    page.articles.map { it.id }.filterNot { it in known }.toSet()
-                } else {
-                    emptySet()
+                // Was während des Abrufs an der Cache-Liste geändert wurde, gilt weiter: die Antwort
+                // kann noch den Stand davor enthalten.
+                val current = _articles.value
+                val cachedById = shownFromCache.associateBy { it.id }
+                val removedMeanwhile = cachedById.keys - current.mapTo(HashSet()) { it.id }
+                val changedMeanwhile = current
+                    .filter { article -> cachedById[article.id]?.let { it !== article } == true }
+                    .associateBy { it.id }
+                val articles = page.articles
+                    .filterNot { it.id in removedMeanwhile }
+                    .map { changedMeanwhile[it.id] ?: it }
+                val known = current.map { it.id }.toSet()
+                _slideInIds.value = when {
+                    // Nur wirklich Neues oberhalb des gespeicherten Stands gleitet herein.
+                    shownFromCache.isNotEmpty() -> articles.map { it.id }.takeWhile { it !in known }.toSet()
+                    loadedViewKey == viewKey && known.isNotEmpty() -> articles.map { it.id }.filterNot { it in known }.toSet()
+                    else -> emptySet()
                 }
-                _articles.value = page.articles
+                _articles.value = articles
                 _isOffline.value = false
                 _rawOffset.value = page.rawCount
                 _hasMoreArticles.value = page.rawCount >= limit
                 loadedViewKey = viewKey
-                articleCacheService.upsert(page.articles)
-                prefetchImages(page.articles)
+                articleCacheService.upsert(articles)
+                // Vollständige Ungelesen-Liste: anderswo Archiviertes/Gelöschtes aus dem Cache nehmen,
+                // damit es beim nächsten Start nicht kurz wieder auftaucht.
+                if (tagId == null && filter.kind == ArticleFilter.Kind.UNREAD && page.rawCount < limit &&
+                    offlineMutationQueue.isEmpty()
+                ) {
+                    articleCacheService.removeMissing(filter, page.articles.mapTo(HashSet()) { it.id })
+                }
+                prefetchImages(articles)
                 startProcessingListenerIfNeeded()
                 offlineMutationQueue.drain()
                 offlineAudioStore.reconcile()

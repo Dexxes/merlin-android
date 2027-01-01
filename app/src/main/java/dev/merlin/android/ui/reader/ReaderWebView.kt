@@ -22,6 +22,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.merlin.android.R
 import dev.merlin.android.models.Article
+import dev.merlin.android.models.SupportBox
 import dev.merlin.android.models.Highlight
 import dev.merlin.android.models.CommentAnchor
 import dev.merlin.android.models.HighlightCreate
@@ -108,6 +110,12 @@ fun ReaderWebView(
     // Wiedergabestände der Player mitten im Text.
     mediaPosition: (String) -> Double = { 0.0 },
     onMediaPosition: (String, Double, Double, Boolean) -> Unit = { _, _, _, _ -> },
+    // Support-Infobox (Abo-/Spendenlink), kommt erst mit der Antwort des Servers.
+    supportBox: SupportBox? = null,
+    // Neuere Leseposition von einem anderen Gerät; gilt nur, solange hier noch nicht gescrollt wurde.
+    remoteScrollProgress: Float? = null,
+    // `true`, solange die Seite aus dem Cache kommt und der Server noch nicht geantwortet hat.
+    isAwaitingServer: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val webViewRef = remember { arrayOfNulls<ScrollRangeWebView>(1) }
@@ -121,13 +129,14 @@ fun ReaderWebView(
     // sofort wieder geschlossen). War nichts wiederherzustellen (Fraktion 0),
     // ist Speichern von Anfang an erlaubt.
     val restoreAppliedRef = remember { booleanArrayOf(initialScrollProgress <= 0f) }
+    val userTouchedRef = remember { booleanArrayOf(false) }
+    // Ziel beim nächsten Laden der Seite: erst die gespeicherte Position, beim Neuaufbau die aktuelle.
+    val restoreTargetRef = remember { floatArrayOf(initialScrollProgress) }
+    val isAwaitingServerState = rememberUpdatedState(isAwaitingServer)
     // Bei Theme AUTO muss ein System-Dark-Mode-Wechsel (z.B. Tag/Nacht-Umschaltung während der
     // Lesesitzung) das HTML neu bauen – daher als Key in `remember` mit aufgenommen.
     val isSystemDark = isSystemInDarkTheme()
-    // Support-Infobox (Abo-/Spendenlink): `Article.equals` ignoriert `supportBox` bewusst (Recomposition
-    // nur bei relevanten Listenänderungen), das HTML muss sie aber als eigenen Key kennen.
     val context = LocalContext.current
-    val supportBox = article.supportBox
     val supportBoxTexts = remember(supportBox?.siteName) {
         supportBox?.let {
             ReaderHtmlBuilder.SupportBoxTexts(
@@ -152,9 +161,14 @@ fun ReaderWebView(
             resumeAtFormat = context.getString(R.string.audioPlayer_resumeAt),
         )
     }
-    val html = remember(article.id, appearance, isSystemDark, supportBox, supportBoxTexts, readerTexts, transparentBackground) {
-        ReaderHtmlBuilder.build(article, readerTexts, appearance, isSystemDark, supportBoxTexts, transparentBackground)
+    val html = remember(article.id, article.content, appearance, isSystemDark, readerTexts, transparentBackground) {
+        ReaderHtmlBuilder.build(article, readerTexts, appearance, isSystemDark, transparentBackground)
     }
+    val supportScript = remember(article.id, supportBox, supportBoxTexts) {
+        supportBox?.let { box -> supportBoxTexts?.let { ReaderHtmlBuilder.supportBoxScript(box, it, article.id) } }.orEmpty()
+    }
+    val supportScriptState = rememberUpdatedState(supportScript)
+    val lastAppliedSupportRef = remember { arrayOfNulls<String>(1) }
     // Markierungen und Kommentar-Zähler setzt ein Skript nach dem Laden bzw. bei jeder Änderung –
     // ein Neuladen der Seite (wie früher) würde die Leseposition zurücksetzen.
     val highlightsScript = remember(highlights, commentCounts) {
@@ -246,7 +260,9 @@ fun ReaderWebView(
                         view.evaluateJavascript(script, null)
                         lastAppliedGeniosRef[0] = geniosScriptState.value
                         view.evaluateJavascript(geniosScriptState.value, null)
-                        restoreScrollWithRetry(view as ScrollRangeWebView, initialScrollProgress, attemptsLeft = 8) {
+                        lastAppliedSupportRef[0] = supportScriptState.value
+                        view.evaluateJavascript(supportScriptState.value, null)
+                        restoreScrollWithRetry(view as ScrollRangeWebView, restoreTargetRef[0], attemptsLeft = 8) {
                             restoreAppliedRef[0] = true
                         }
                     }
@@ -268,12 +284,22 @@ fun ReaderWebView(
                         }
                     }
                 }
+                // Nur beobachten: wer selbst scrollt, wird von keiner später ankommenden Position versetzt.
+                setOnTouchListener { _, _ ->
+                    userTouchedRef[0] = true
+                    false
+                }
                 webViewRef[0] = this
                 onWebViewReady(this)
             }
         },
         update = { webView ->
             if (lastHtmlRef[0] != html) {
+                // Neuaufbau (neuer Inhalt, anderes Erscheinungsbild): an der aktuellen Stelle bleiben.
+                if (pageLoadedRef[0] && restoreAppliedRef[0]) {
+                    val range = (webView.verticalScrollRange() - webView.height).coerceAtLeast(1)
+                    restoreTargetRef[0] = (webView.scrollY.toFloat() / range).coerceIn(0f, 1f)
+                }
                 lastHtmlRef[0] = html
                 pageLoadedRef[0] = false
                 // baseUrl = Artikel-URL, damit relative Bild-/Link-Pfade im Original-HTML aufgehen.
@@ -287,9 +313,22 @@ fun ReaderWebView(
                     lastAppliedGeniosRef[0] = geniosScript
                     webView.evaluateJavascript(geniosScript, null)
                 }
+                if (lastAppliedSupportRef[0] != supportScript) {
+                    lastAppliedSupportRef[0] = supportScript
+                    webView.evaluateJavascript(supportScript, null)
+                }
             }
         },
     )
+
+    LaunchedEffect(remoteScrollProgress) {
+        val target = remoteScrollProgress ?: return@LaunchedEffect
+        if (userTouchedRef[0]) return@LaunchedEffect
+        restoreTargetRef[0] = target
+        val webView = webViewRef[0] ?: return@LaunchedEffect
+        if (!pageLoadedRef[0]) return@LaunchedEffect
+        if (target <= 0f) webView.scrollTo(0, 0) else restoreScrollWithRetry(webView, target, attemptsLeft = 8) {}
+    }
 
     // Äquivalent zu `.onDisappear` im iOS-Original: Scroll-Position wird
     // EINMAL beim Verlassen des Readers gespeichert, nicht throttled/periodisch.
@@ -303,6 +342,9 @@ fun ReaderWebView(
             // Quick-Close-Guard (siehe restoreAppliedRef oben): ohne angewendeten
             // Restore lieber gar nicht speichern – die bestehende Position bleibt gültig.
             if (!restoreAppliedRef[0]) return@onDispose
+            // Aus dem Cache geöffnet und unberührt wieder zu: der alte Stand darf eine neuere
+            // Position auf dem Server nicht überschreiben.
+            if (isAwaitingServerState.value && !userTouchedRef[0]) return@onDispose
             val scrollY = webView.scrollY.toFloat()
             val range = (webView.verticalScrollRange() - webView.height).coerceAtLeast(1)
             val progress = (scrollY / range).coerceIn(0f, 1f)

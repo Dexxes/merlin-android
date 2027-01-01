@@ -67,6 +67,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import dev.merlin.android.models.SupportBox
+import dev.merlin.android.ui.reader.NativeVideoHost
 
 /**
  * Äquivalent zum Lese-relevanten Teil von `ArticleReaderView.swift` +
@@ -114,6 +116,25 @@ class ArticleReaderViewModel @Inject constructor(
 
     private val _article = MutableStateFlow<Article?>(null)
     val article: StateFlow<Article?> = _article.asStateFlow()
+
+    /**
+     * Die Support-Infobox, getrennt vom Artikel: sie steht nicht im Cache, und [Article.equals]
+     * ignoriert sie, ein gleicher Artikel vom Server käme in [article] also nie an.
+     */
+    private val _supportBox = MutableStateFlow<SupportBox?>(null)
+    val supportBox: StateFlow<SupportBox?> = _supportBox.asStateFlow()
+
+    /** Der aus dem Cache gezeigte Stand, den der Server noch nicht bestätigt hat. */
+    var unconfirmedCache: Article? = null
+        private set
+
+    /** `true`, solange der angezeigte Artikel aus dem Cache kommt und die Antwort noch aussteht. */
+    private val _isAwaitingServer = MutableStateFlow(false)
+    val isAwaitingServer: StateFlow<Boolean> = _isAwaitingServer.asStateFlow()
+
+    /** Neuere Leseposition von einem anderen Gerät, die erst nach dem Anzeigen ankam. */
+    private val _remoteScrollProgress = MutableStateFlow<Float?>(null)
+    val remoteScrollProgress: StateFlow<Float?> = _remoteScrollProgress.asStateFlow()
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -333,32 +354,71 @@ class ArticleReaderViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
+            // Gespeicherte Text-Artikel sofort zeigen, der Server aktualisiert danach.
+            val cached = articleCacheService.article(articleId)
+            val shown = cached?.takeIf { it.canOpenFromCache }
+            if (shown != null) {
+                unconfirmedCache = shown
+                _isAwaitingServer.value = true
+                showCached(shown)
+                _isLoading.value = false
+                loadHighlights()
+                loadReminder()
+            }
             try {
                 val fetched = api.getArticle(articleId)
                 // Vor dem Anzeigen, damit die Player den Stand anderer Geräte schon kennen.
                 mediaPositions.merge(fetched)
                 mergeInlinePositions(fetched)
-                _article.value = fetched
-                articleCacheService.upsert(fetched)
-                reconcileInitialScroll(fetched)
+                _supportBox.value = fetched.supportBox
+                // Wurde der gezeigte Artikel inzwischen geändert (archiviert, …), nicht mit dem
+                // womöglich älteren Stand der Antwort überschreiben.
+                if (shown == null || _article.value === shown) {
+                    _article.value = fetched
+                    articleCacheService.upsert(fetched)
+                    if (shown == null) reconcileInitialScroll(fetched) else applyRemoteScroll(shown, fetched)
+                }
             } catch (e: Exception) {
-                val cached = articleCacheService.article(articleId)
-                if (cached != null) {
-                    mediaPositions.merge(cached)
-                    mergeInlinePositions(cached)
-                    _article.value = cached
-                    reconcileInitialScroll(cached)
-                } else {
-                    _error.value = e.userMessage(context) ?: context.getString(R.string.android_articleReader_loadFailed)
-                    // Ohne Artikel keine sinnvolle Server-Position – von oben starten,
-                    // damit der Reader nicht ewig im Lade-Branch (initialScrollProgress == null) hängt.
-                    _initialScrollProgress.value = 0f
+                if (shown == null) {
+                    if (cached != null) {
+                        showCached(cached)
+                    } else {
+                        _error.value = e.userMessage(context) ?: context.getString(R.string.android_articleReader_loadFailed)
+                        // Ohne Artikel keine sinnvolle Server-Position – von oben starten,
+                        // damit der Reader nicht ewig im Lade-Branch (initialScrollProgress == null) hängt.
+                        _initialScrollProgress.value = 0f
+                    }
                 }
             }
-            _isLoading.value = false
-            loadHighlights()
-            loadReminder()
+            _isAwaitingServer.value = false
+            if (shown == null) {
+                _isLoading.value = false
+                loadHighlights()
+                loadReminder()
+            }
         }
+    }
+
+    private suspend fun showCached(cached: Article) {
+        mediaPositions.merge(cached)
+        mergeInlinePositions(cached)
+        _article.value = cached
+        reconcileInitialScroll(cached)
+    }
+
+    /**
+     * Nur reine Text-Artikel: PDFs und Datei-Einträge haben signierte, ablaufende Links, und bei
+     * Video/Audio zählt die Wiedergabeposition, die erst der Server kennt.
+     */
+    private val Article.canOpenFromCache: Boolean
+        get() = content != null && !isProcessing && fileId == null && !isPdf &&
+            category != "Video" && category != "Audio" && !NativeVideoHost.matches(url)
+
+    /** Wurde woanders weitergelesen, seit der Cache-Stand gespeichert wurde? */
+    private suspend fun applyRemoteScroll(shown: Article, fetched: Article) {
+        if (!preferencesStore.resumeOnOpen.first()) return
+        val knownTs = maxOf(shown.scrollUpdatedAt, preferencesStore.savedScrollTimestamp(articleId))
+        if (fetched.scrollUpdatedAt > knownTs) _remoteScrollProgress.value = fetched.scrollProgress.coerceIn(0f, 1f)
     }
 
     // MARK: – Scroll-Position: geräteübergreifende Synchronisation

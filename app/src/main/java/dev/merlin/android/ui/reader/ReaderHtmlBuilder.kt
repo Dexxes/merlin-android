@@ -88,8 +88,6 @@ object ReaderHtmlBuilder {
         // System-Dark-Mode-Signal von außen (Compose `isSystemInDarkTheme()`) – die WebView selbst
         // kennt den App-weiten Dark-Mode-Status nicht, siehe `buildCss`-Kommentar zu AUTO.
         isSystemDark: Boolean,
-        // Texte der Support-Infobox; null (oder fehlendes `article.supportBox`) = keine Box.
-        supportBoxTexts: SupportBoxTexts? = null,
         // Seite ohne eigenen Hintergrund: die Papierstruktur liegt in Compose hinter der
         // durchsichtigen WebView (siehe `PaperBackground.kt`), wie unter iOS.
         transparentBackground: Boolean = false,
@@ -115,12 +113,8 @@ object ReaderHtmlBuilder {
         val headerHtml = buildHeaderHtml(article, leadsWithHero, texts)
         val footerHtml = buildFooterHtml(article)
         // Markierungen kommen erst nach dem Laden per [highlightsScript] (siehe ReaderWebView), damit
-        // neue Markierungen und Kommentar-Pushes die Seite nicht neu laden. Die Support-Infobox ist ein
-        // eigenes Element und verschiebt keinen XPath-Index (siehe `buildSupportBoxScript`).
-        val supportBoxScript = article.supportBox
-            ?.let { box -> supportBoxTexts?.let { buildSupportBoxScript(box, it, article.id) } }
-            ?.let { "<script>$it</script>" }
-            .orEmpty()
+        // neue Markierungen und Kommentar-Pushes die Seite nicht neu laden. Auch die Support-Infobox
+        // kommt danach per [supportBoxScript].
 
         return """
             <!DOCTYPE html>
@@ -137,7 +131,6 @@ object ReaderHtmlBuilder {
               <script>$READER_JS</script>
               <script>${ReaderMediaRewriter.YOUTUBE_JS}</script>
               <script>${ReaderMediaRewriter.INLINE_MEDIA_JS}</script>
-              $supportBoxScript
             </body>
             </html>
         """.trimIndent()
@@ -217,7 +210,7 @@ object ReaderHtmlBuilder {
      * Setzt „Bei Genios suchen“ unter das Titelbild (ohne Titelbild unter den Header) bzw. entfernt
      * den Block wieder (leere [links]). Zentriert und im Plakatstil: Fläche in [accentHex], Lupe,
      * gesperrte Großbuchstaben. Als eigenes Element `<merlin-genios>` wie die Support-Box, damit sich
-     * die XPaths der Markierungen nicht verschieben (siehe [buildSupportBoxScript]).
+     * die XPaths der Markierungen nicht verschieben (siehe [supportBoxScript]).
      * Bei mehreren Bibliotheken klappt ein `<details>` die Auswahl auf. Alle Texte per `textContent`.
      */
     fun geniosScript(links: List<GeniosLink>, label: String, accentHex: String): String {
@@ -772,7 +765,7 @@ object ReaderHtmlBuilder {
      * normaler Klick würde die WebView selbst wegnavigieren und den Artikel ersetzen); das Icon
      * ist vom Lightbox-Tap und vom "Bild nicht verfügbar"-Platzhalter ausgenommen (`READER_JS`).
      */
-    private fun buildSupportBoxScript(box: SupportBox, texts: SupportBoxTexts, articleId: Int): String? {
+    fun supportBoxScript(box: SupportBox, texts: SupportBoxTexts, articleId: Int): String? {
         val subscribeUrl = safeHttpUrl(box.subscribeUrl)
         val donationsUrl = safeHttpUrl(box.donationsUrl)
         val template = when {
@@ -836,7 +829,7 @@ object ReaderHtmlBuilder {
 
     /**
      * Rumpf der Support-Infobox-Funktion (`cfg` = {seed, accent, title, template, links, iconUrl}, siehe
-     * [buildSupportBoxScript]). Bewusst ohne Dollarzeichen: das ist ein Kotlin-Raw-String. Alles wird per
+     * [supportBoxScript]). Bewusst ohne Dollarzeichen: das ist ein Kotlin-Raw-String. Alles wird per
      * `textContent`/DOM gebaut, nie per `innerHTML`.
      */
     private const val SUPPORT_BOX_JS = """
