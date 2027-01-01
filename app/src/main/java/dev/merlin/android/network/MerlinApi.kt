@@ -16,6 +16,13 @@ import dev.merlin.android.models.SiteCredentialsResponse
 import dev.merlin.android.models.StorageUsage
 import dev.merlin.android.models.SiteShareRequest
 import dev.merlin.android.models.Tag
+import dev.merlin.android.stats.ArchiveBody
+import dev.merlin.android.stats.PlaceBody
+import dev.merlin.android.stats.StatsContext
+import dev.merlin.android.stats.StatsEnabledBody
+import dev.merlin.android.stats.StatsEventsBody
+import dev.merlin.android.stats.StatsEventsResponse
+import dev.merlin.android.stats.StatsReport
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -87,7 +94,30 @@ interface MerlinApi {
     suspend fun toggleFavorite(@Path("id") id: Int): ToggleFavoriteResponse
 
     @PUT("api/articles/{id}/archive")
-    suspend fun toggleArchive(@Path("id") id: Int): ToggleArchiveResponse
+    suspend fun toggleArchive(@Path("id") id: Int, @Body body: ArchiveBody): ToggleArchiveResponse
+
+    // ── Lesestatistik, siehe dev.merlin.android.stats ──────────────────────
+    @GET("api/stats")
+    suspend fun getStats(@Query("from") from: Long?, @Query("tzOffset") tzOffset: Int): StatsReport
+
+    @POST("api/stats/events")
+    suspend fun postStatsEvents(@Body body: StatsEventsBody): StatsEventsResponse
+
+    /** [what]: `all` oder `locations`. */
+    @DELETE("api/stats")
+    suspend fun deleteStats(@Query("what") what: String): SuccessResponse
+
+    @POST("api/stats/places")
+    suspend fun createPlace(@Body body: PlaceBody): ResponseBody
+
+    @PUT("api/stats/places/{id}")
+    suspend fun updatePlace(@Path("id") id: Int, @Body body: PlaceBody): SuccessResponse
+
+    @DELETE("api/stats/places/{id}")
+    suspend fun deletePlace(@Path("id") id: Int): SuccessResponse
+
+    @PUT("api/settings")
+    suspend fun updateStatsEnabled(@Body body: StatsEnabledBody): ResponseBody
 
     /** Geräteübergreifende Leseposition (Fraktion 0..1 + Client-Zeitstempel für Last-Write-Wins). */
     /**
@@ -357,6 +387,8 @@ data class CreateArticleRequest(
     val tagIds: List<Int> = emptyList(),
     /** Server antwortet für nicht unterstützte Seiten mit 422 statt einen leeren Artikel anzulegen. */
     val rejectUnsupported: Boolean = false,
+    /** Gerät und Zeitpunkt für die Lesestatistik. */
+    val context: StatsContext = StatsContext.now(),
 )
 
 @Serializable

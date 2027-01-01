@@ -32,11 +32,12 @@ Alle mit Zweck **App-Funktionalität**, **nicht geteilt**, **nicht flüchtig ver
 | Audiodateien → Sonstige Audiodateien | Optional | Über das Teilen-Menü gesendete Audiodateien |
 | Dateien und Dokumente | Optional | Über das Teilen-Menü gesendete Dateien, PDFs |
 | App-Aktivitäten → Sonstige von Nutzern erstellte Inhalte | Erforderlich | Gespeicherte Links und Texte, Tags, Markierungen, Kommentare, Meldungen von Artikeln |
-| App-Aktivitäten → App-Interaktionen | Erforderlich | Lesepositionen, Favoriten, Archivstatus. Erinnerungen bleiben nur auf dem Gerät |
+| Standort → Ungefährer und genauer Standort | Optional | Nur mit eingeschalteten Orten in der Lesestatistik, beim Speichern, Archivieren und Lesen, an den eigenen Server |
+| App-Aktivitäten → App-Interaktionen | Erforderlich | Lesesitzungen (Zeitpunkt, Dauer) für die Lesestatistik, Lesepositionen, Favoriten, Archivstatus. Erinnerungen bleiben nur auf dem Gerät |
 
 Optional bedeutet hier: Der Nutzer löst die Übertragung selbst aus und kann die App ohne sie nutzen.
 
-**Nicht erhoben:** Standort (abgesehen von EXIF in Fotos, siehe oben), Finanzdaten, Gesundheit,
+**Nicht erhoben:** Finanzdaten, Gesundheit,
 Nachrichten, Kontakte, Kalender, Geräte-IDs, Absturz- und Leistungsdaten, Web-Browserverlauf.
 Werbe-, Analyse- und Tracking-SDKs sind keine eingebunden.
 

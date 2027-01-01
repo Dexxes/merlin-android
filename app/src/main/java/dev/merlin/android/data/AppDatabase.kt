@@ -29,7 +29,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     // Zeilen sind höchstens einzelne noch nicht synchronisierte Offline-Edits.
     // v5 → v6: ReminderEntity.dirty (Abgleich mit dem Server), echte Migration
     // ([MIGRATION_5_6]), damit bestehende Erinnerungen erhalten bleiben.
-    version = 6,
+    // v6 → v7: PendingMutationEntity.contextJson (Lesestatistik), [MIGRATION_6_7].
+    version = 7,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -47,5 +48,11 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE reminders ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1")
         db.execSQL("UPDATE reminders SET dirty = 0 WHERE status != 'PENDING'")
+    }
+}
+
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE pending_mutations ADD COLUMN contextJson TEXT")
     }
 }

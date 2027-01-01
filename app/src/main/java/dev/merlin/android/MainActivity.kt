@@ -60,6 +60,7 @@ import dev.merlin.android.ui.screens.ArticleListScreen
 import dev.merlin.android.ui.screens.OnboardingScreen
 import dev.merlin.android.ui.screens.RemindersScreen
 import dev.merlin.android.ui.screens.SettingsScreen
+import dev.merlin.android.ui.screens.StatisticsScreen
 import dev.merlin.android.ui.screens.SiteCredentialsScreen
 import dev.merlin.android.ui.theme.MerlinTheme
 import dev.merlin.android.viewmodel.ArticlesViewModel
@@ -246,7 +247,11 @@ class MainActivity : ComponentActivity() {
                                     SettingsScreen(
                                         onBack = { navController.popBackStack() },
                                         onSiteCredentialsClick = { navController.navigate("site-credentials") },
+                                        onStatisticsClick = { navController.navigate("stats") },
                                     )
+                                }
+                                composable("stats") {
+                                    StatisticsScreen(onBack = { navController.popBackStack() })
                                 }
                                 composable(
                                     route = "site-credentials?domain={domain}",

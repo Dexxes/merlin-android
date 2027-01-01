@@ -464,6 +464,14 @@ Reader wie bei `delete()` verlassen).
 | `tts/ReadAloudSpot.kt` | Startstelle für „Ab hier vorlesen“ (Text ab dort und Lage), Knopf neben „Zitat-Tafel“ |
 | `viewmodel/TtsViewModel.kt`, `ui/components/TtsPlayerViews.kt` | Zugang für Reader und Liste; Player-Kapsel am Dock und Mini-Player der Liste |
 
+## Lesestatistik (`stats/`, `ui/screens/StatisticsScreen.kt`, `viewmodel/StatisticsViewModel.kt`)
+
+Speichern und Archivieren erfasst der Server selbst (`/api/stats`, merlin-server). Die App liefert
+Gerät und Zeitpunkt mit, misst die Lesedauer (`ui/reader/ReadingSessionEffect.kt`) und reicht, nur
+wenn eingeschaltet, den Standort nach (`stats/LocationSource.kt`: `LocationManager`, GPS vor Netz,
+ohne Play-Dienste). Offline archivierte Artikel merken sich Zeit und Ort in
+`PendingMutationEntity.contextJson` (DB-Version 7).
+
 ## Bewusst noch nicht angelegt
 
 Siehe `todo.md` für die vollständige Liste; insbesondere fehlen noch: der SSE-Client.

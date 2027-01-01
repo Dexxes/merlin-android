@@ -21,7 +21,7 @@ object DatabaseModule {
         Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
             // Pre-Release, keine produktiven Installationen mit altem Schema –
             // destruktiver Fallback statt Migrationscode für v1 → v2 (Reminders).
-            .addMigrations(MIGRATION_5_6)
+            .addMigrations(MIGRATION_5_6, MIGRATION_6_7)
             .fallbackToDestructiveMigration()
             .build()
 

@@ -64,6 +64,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.material.icons.filled.BarChart
 import dev.merlin.android.BuildConfig
 import dev.merlin.android.R
 import dev.merlin.android.models.ArticleFilter
@@ -102,6 +103,7 @@ private enum class SettingsPage(@StringRes val title: Int, val icon: ImageVector
 fun SettingsScreen(
     onBack: () -> Unit,
     onSiteCredentialsClick: () -> Unit = {},
+    onStatisticsClick: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
 ) {
@@ -132,7 +134,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (page) {
-                null -> Overview(viewModel, appearanceViewModel, onOpen = { page = it }, onSiteCredentialsClick)
+                null -> Overview(viewModel, appearanceViewModel, onOpen = { page = it }, onSiteCredentialsClick, onStatisticsClick)
                 SettingsPage.ACCOUNT -> AccountPage(viewModel)
                 SettingsPage.READING -> ReadingPage(viewModel, appearanceViewModel)
                 SettingsPage.LIBRARY -> LibraryPage(viewModel)
@@ -152,6 +154,7 @@ private fun Overview(
     appearanceViewModel: AppearanceViewModel,
     onOpen: (SettingsPage) -> Unit,
     onSiteCredentialsClick: () -> Unit,
+    onStatisticsClick: () -> Unit,
 ) {
     val context = LocalContext.current
     val theme by appearanceViewModel.readerTheme.collectAsState()
@@ -216,6 +219,14 @@ private fun Overview(
             localBytes?.let { "${stringResource(R.string.settings_storage_localLabel)} ${Formatter.formatShortFileSize(context, it)}" },
         ).joinToString(" · ")
         PageRow(SettingsPage.OFFLINE, storage, onOpen)
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        NavigationRow(
+            icon = Icons.Filled.BarChart,
+            title = stringResource(R.string.stats_statistics),
+            summary = "",
+            onClick = onStatisticsClick,
+        )
     }
     Card(modifier = Modifier.fillMaxWidth()) {
         PageRow(SettingsPage.ABOUT, "${stringResource(R.string.settings_about_versionLabel)} ${BuildConfig.VERSION_NAME}", onOpen)

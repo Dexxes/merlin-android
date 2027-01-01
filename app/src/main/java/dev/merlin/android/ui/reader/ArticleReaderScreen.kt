@@ -107,6 +107,8 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import android.os.SystemClock
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -320,6 +322,8 @@ fun ArticleReaderScreen(
     // Nicht-persistenter Dismiss-State für PaywallWarningBanner (siehe dortiger Kommentar) –
     // pro Artikel zurückgesetzt, damit ein Wechsel zu einem anderen Artikel den Banner wieder zeigt.
     var paywallBannerDismissed by remember(viewModel.articleId) { mutableStateOf(false) }
+    // Letzte Berührung, für die Lesedauer der Statistik.
+    val lastTouchMs = remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
 
     // Bottom-Bar-Sichtbarkeit – Äquivalent zum `onScrollGeometryChange`-Paar unter iOS in
     // ArticleReaderView.swift: beim Scrollen nach unten wird die Leiste ausgeblendet, außer man
@@ -412,6 +416,15 @@ fun ArticleReaderScreen(
     // Nur eine Tonquelle: läuft das Vorlesen an, pausieren Videos und Audios im Artikeltext.
     // Umgekehrt nimmt deren Wiedergabe dem Vorlesen den Audiofokus.
     val isReadingAloud = ttsState.isActive && !ttsState.isPaused
+    if (article != null) {
+        ReadingSessionEffect(
+            articleId = viewModel.articleId,
+            statsService = viewModel.statsService,
+            progress = { scrollProgress },
+            playing = isReadingAloud || autoScroll.isRunning,
+            lastTouchMs = { lastTouchMs.longValue },
+        )
+    }
     LaunchedEffect(webViewRef, isReadingAloud) {
         if (isReadingAloud) {
             webViewRef?.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(m){m.pause()})", null)
@@ -621,6 +634,7 @@ fun ArticleReaderScreen(
                                                 while (true) {
                                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                                     val pressed = event.changes.any { it.pressed }
+                                                    lastTouchMs.longValue = SystemClock.elapsedRealtime()
                                                     // Neuer Tipp schließt die Leiste einer angetippten Markierung;
                                                     // trifft er wieder eine, öffnet ihr Klick sie gleich neu.
                                                     if (pressed && !autoScroll.userTouching && tappedHighlightId != null) {

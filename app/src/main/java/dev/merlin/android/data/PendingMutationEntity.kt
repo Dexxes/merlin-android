@@ -32,4 +32,6 @@ data class PendingMutationEntity(
     val kind: PendingMutationKind,
     val addTagIdsJson: String? = null,
     val removeTagIdsJson: String? = null,
+    /** [dev.merlin.android.stats.StatsContext] vom Zeitpunkt des Tippens (nur TOGGLE_ARCHIVE). */
+    val contextJson: String? = null,
 )

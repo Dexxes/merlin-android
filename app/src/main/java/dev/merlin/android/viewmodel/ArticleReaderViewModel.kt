@@ -1,5 +1,6 @@
 package dev.merlin.android.viewmodel
 
+import dev.merlin.android.stats.StatsService
 import dev.merlin.android.data.MediaPositionStore
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
@@ -100,6 +101,7 @@ class ArticleReaderViewModel @Inject constructor(
     commentStreamClient: CommentStreamClient,
     json: Json,
     val mediaPositions: MediaPositionStore,
+    val statsService: StatsService,
 ) : ViewModel() {
 
     /** Unter-Tags anlegen (verschachtelte Tags) gibt es nur mit merlin-nextcloud. */
@@ -683,7 +685,7 @@ class ArticleReaderViewModel @Inject constructor(
             )
             _article.value = optimistic
             try {
-                api.toggleArchive(current.id)
+                statsService.toggleArchive(current.id)
                 val updated = api.getArticle(current.id)
                 _article.value = updated
                 articleCacheService.upsert(updated)
