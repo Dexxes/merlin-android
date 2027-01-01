@@ -205,8 +205,11 @@ class PreferencesStore @Inject constructor(
     val developerMode: Flow<Boolean> = dataStore.data.map { it[Keys.DEVELOPER_MODE] ?: false }
     suspend fun setDeveloperMode(value: Boolean) = dataStore.edit { it[Keys.DEVELOPER_MODE] = value }
 
-    /** Update-Prüfung gegen GitHub: ab Werk aus (F-Droid), je Gerät, nicht server-synchronisiert. */
-    val updateChecksEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.UPDATE_CHECKS] ?: false }
+    /**
+     * Update-Prüfung gegen GitHub, je Gerät, nicht server-synchronisiert. Ab Werk an; vor der
+     * Aufnahme bei F-Droid wieder ausschalten (siehe FDROID.md).
+     */
+    val updateChecksEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.UPDATE_CHECKS] ?: true }
     suspend fun setUpdateChecksEnabled(value: Boolean) = dataStore.edit { it[Keys.UPDATE_CHECKS] = value }
     val lastUpdateCheck: Flow<Long> = dataStore.data.map { it[Keys.LAST_UPDATE_CHECK] ?: 0L }
     suspend fun setLastUpdateCheck(millis: Long) = dataStore.edit { it[Keys.LAST_UPDATE_CHECK] = millis }

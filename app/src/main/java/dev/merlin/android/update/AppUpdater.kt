@@ -65,8 +65,8 @@ private data class GitHubAsset(
 /**
  * Update-Prüfung gegen die GitHub-Releases, Download und Start der Installation.
  *
- * F-Droid erlaubt Selbst-Updates nur nach ausdrücklicher Zustimmung: Ohne den (ab Werk
- * ausgeschalteten) Schalter unter Einstellungen → Über gibt es hier keine Anfrage an GitHub.
+ * Ist der Schalter unter Einstellungen → Über aus, gibt es keine Anfrage an GitHub. Für F-Droid
+ * muss er ab Werk aus sein (siehe FDROID.md).
  * Installiert wird über den Android-Installer, der nur APKs mit derselben Signatur annimmt.
  */
 @Singleton

@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   highlights and pending changes from the device (like iOS).
 
 ### Added
-- Updates from GitHub (Settings → About, off by default): Merlin checks for a new release
+- Updates from GitHub (Settings → About, on by default): Merlin checks for a new release
   once a day or on demand, downloads the APK and opens the Android installer. Android 7 or
   later; not in the Google Play build.
 - Reading statistics: places are shown on an OpenStreetMap map (Leaflet, BSD-2-Clause, bundled).

@@ -516,7 +516,7 @@ private fun AboutPage(viewModel: SettingsViewModel) {
 
 @Composable
 private fun UpdateSection(viewModel: SettingsViewModel) {
-    val enabled by viewModel.preferencesStore.updateChecksEnabled.collectAsState(initial = false)
+    val enabled by viewModel.preferencesStore.updateChecksEnabled.collectAsState(initial = true)
     val state by viewModel.updateState.collectAsState()
 
     SectionHeader(stringResource(R.string.android_update_sectionHeader))
