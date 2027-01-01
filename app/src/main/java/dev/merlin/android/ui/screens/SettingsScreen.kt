@@ -380,7 +380,7 @@ private fun retentionValue(days: Int, maxDays: Int): String = when {
 }
 
 @Composable
-private fun RetentionChoice(@StringRes label: Int, days: Int, maxDays: Int, onChange: (Int) -> Unit) {
+internal fun RetentionChoice(@StringRes label: Int, days: Int, maxDays: Int, onChange: (Int) -> Unit) {
     Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
     DaysChips(
         selected = if (maxDays > 0 && days >= maxDays) 0 else days,

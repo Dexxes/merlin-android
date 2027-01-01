@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
 import dev.merlin.android.data.ArticleSyncWorker
+import dev.merlin.android.data.FirstRunStore
 import dev.merlin.android.data.ReminderSyncWorker
 import javax.inject.Inject
 
@@ -22,6 +23,10 @@ class MerlinApp : Application(), Configuration.Provider {
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
+
+    /** Ordnet beim Start Bestandsnutzer ein (siehe [FirstRunStore]), bevor angemeldet werden kann. */
+    @Inject
+    lateinit var firstRunStore: FirstRunStore
 
     override fun onCreate() {
         super.onCreate()

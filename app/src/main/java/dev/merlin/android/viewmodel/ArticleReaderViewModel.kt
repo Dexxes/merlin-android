@@ -104,6 +104,7 @@ class ArticleReaderViewModel @Inject constructor(
     json: Json,
     val mediaPositions: MediaPositionStore,
     val statsService: StatsService,
+    private val firstRunStore: dev.merlin.android.data.FirstRunStore,
 ) : ViewModel() {
 
     /** Unter-Tags anlegen (verschachtelte Tags) gibt es nur mit merlin-nextcloud. */
@@ -157,6 +158,15 @@ class ArticleReaderViewModel @Inject constructor(
      */
     private val _initialScrollProgress = MutableStateFlow<Float?>(null)
     val initialScrollProgress: StateFlow<Float?> = _initialScrollProgress.asStateFlow()
+
+    // MARK: – Hinweiskarte beim ersten Artikel
+
+    /** Noch nicht gesehen und die App-Tour läuft nicht. */
+    val readerHintsPending: StateFlow<Boolean> =
+        combine(firstRunStore.readerHintsSeen, preferencesStore.tourDone) { seen, tourDone -> !seen && tourDone }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun dismissReaderHints() = firstRunStore.setReaderHintsSeen(true)
 
     // MARK: – Tags (für EditTagsDialog im Drawer)
 

@@ -8,7 +8,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.merlin.android.R
 import dev.merlin.android.auth.LoginFlowService
 import dev.merlin.android.auth.loginErrorMessage
-import dev.merlin.android.network.CredentialsStore
+import dev.merlin.android.data.FirstRunStore
+import dev.merlin.android.ui.components.LoginWebSession
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -28,15 +29,40 @@ import kotlinx.coroutines.launch
 class OnboardingViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val loginFlowService: LoginFlowService,
-    private val credentialsStore: CredentialsStore,
+    private val firstRunStore: FirstRunStore,
 ) : ViewModel() {
+
+    /** WebView der Login-Seite, übersteht Drehungen (siehe [LoginWebSession]). */
+    val webSession = LoginWebSession(context)
+
+    val firstRunStep: StateFlow<FirstRunStore.Step> = firstRunStore.step
+
+    /** Adresse im Feld; übersteht Drehung und Neustart. */
+    private val _serverUrl = MutableStateFlow(firstRunStore.lastServerUrl)
+    val serverUrl: StateFlow<String> = _serverUrl.asStateFlow()
+
+    fun setServerUrl(value: String) {
+        _serverUrl.value = value
+        _error.value = null
+        firstRunStore.lastServerUrl = value
+    }
+
+    /** „Anmelden“ auf der Willkommensseite. */
+    fun showConnect() = firstRunStore.setStep(FirstRunStore.Step.CONNECT)
+
+    /** „Zurück“ im Anmelden-Schritt. */
+    fun showWelcome() {
+        cancelLogin()
+        _error.value = null
+        firstRunStore.setStep(FirstRunStore.Step.WELCOME)
+    }
 
     /** Deckt sowohl den initialen `start()`-Request als auch die Poll-Phase ab –
      * `LoginFlowService.isLoading` allein wäre während des Pollings bereits wieder `false`. */
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    /** URL, die die UI per Custom Tabs öffnen soll, sobald sie sich ändert. */
+    /** URL, die die UI in der Login-WebView öffnen soll, sobald sie sich ändert. */
     val loginUrl: StateFlow<String?> = loginFlowService.loginUrl
 
     private val _error = MutableStateFlow<String?>(null)
@@ -49,7 +75,9 @@ class OnboardingViewModel @Inject constructor(
     private var loginJob: Job? = null
 
     /** Startet Login Flow v2: erkennt den Servertyp, holt die Login-URL und pollt danach weiter. */
-    fun startLogin(serverUrl: String) {
+    fun startLogin() {
+        val serverUrl = _serverUrl.value
+        if (_isLoading.value || serverUrl.isBlank() || serverUrl.trim() == "https://") return
         _error.value = null
         _isLoading.value = true
         loginJob?.cancel()
@@ -64,7 +92,10 @@ class OnboardingViewModel @Inject constructor(
                 _error.value = loginErrorMessage(context, e)
             } finally {
                 // Ein abgelöster Vorgang darf den Ladezustand des neuen nicht zurücksetzen.
-                if (loginJob == null || loginJob === coroutineContext[Job]) _isLoading.value = false
+                if (loginJob == null || loginJob === coroutineContext[Job]) {
+                    _isLoading.value = false
+                    webSession.destroy()
+                }
             }
         }
     }
@@ -76,7 +107,10 @@ class OnboardingViewModel @Inject constructor(
         loginJob = null
         loginFlowService.cancel()
         _isLoading.value = false
+        webSession.destroy()
     }
 
-    fun isAlreadyConfigured(): Boolean = credentialsStore.isConfigured
+    override fun onCleared() {
+        webSession.destroy()
+    }
 }

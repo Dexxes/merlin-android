@@ -1,6 +1,5 @@
 package dev.merlin.android.ui.tour
 
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -13,8 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,69 +25,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuOpen
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.Comment
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.BorderColor
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.NotificationAdd
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.SwipeLeft
-import androidx.compose.material.icons.filled.SwipeRight
-import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.filled.WavingHand
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -119,70 +80,43 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.merlin.android.R
-import dev.merlin.android.ui.reader.ACCENT_COLORS
 import dev.merlin.android.ui.reader.PosterColors
 import dev.merlin.android.ui.reader.ReaderDock
 
 /*
- * App-Tour beim ersten Start, Gegenstück zu `OnboardingTourView.swift` (merlin-ios).
+ * App-Tour nach der Ersteinrichtung, Gegenstück zu `OnboardingTourView.swift` (merlin-ios).
  *
  * Aufbau wie dort: eine Schrittliste ([tourSteps]), eine abgedunkelte Ebene mit
  * Spotlight-Aussparung um das gerade erklärte Element und eine Karte mit Fortschrittspunkten,
- * Zurück/Weiter und „Tour überspringen“. Die Listen-Schritte heben die echten Bedienelemente der
- * Artikelliste hervor (sie melden ihre Position per [tourAnchor]), die Reader-Schritte zeigen einen
- * Demo-Reader mit Beispielartikel, Bottom-Bar und Seitenmenü, weil die Tour über der Liste liegt.
+ * Zurück/Weiter und „Tour überspringen“. Vier Karten: Speichern, Navigation, Lesemenü und die
+ * anderen Merlin-Apps. Die Listen-Schritte heben die echten Bedienelemente der Artikelliste hervor
+ * (sie melden ihre Position per [tourAnchor]), der Lesemenü-Schritt zeigt einen Demo-Reader mit
+ * Beispielartikel und Bottom-Bar, weil die Tour über der Liste liegt. Alles Weitere zum Lesen
+ * erklärt die Hinweiskarte beim ersten Artikel (`ReaderHintsSheet`).
  *
- * Abweichungen von iOS, weil Android anders bedient wird:
- * - Eigene Texte zu Dock und Lesemenü im `android.onboarding`-Namespace von merlin-translations.
- * - Statt „Schütteln zum Rückgängigmachen“ erklärt die Tour den Rückgängig-Button der Snackbar.
- * - Das Reader-Dock ist dasselbe wie im Reader ([ReaderDock]), die beiden Menüs werden mit
- *   denselben Einträgen nachgezeichnet.
- * - Wischgesten gibt es nur in der Listenansicht, die beiden Wisch-Schritte entfallen in der
- *   Kartenansicht.
- * - Einen Löschfrist-Schritt gibt es (noch) nicht, die Android-App kennt die Server-Löschfrist nicht.
+ * Abweichungen von iOS, weil Android anders bedient wird: eigene Texte zu Dock und Lesemenü im
+ * `android.onboarding`-Namespace von merlin-translations.
  */
 
 /** Was hinter der Abdunkelung zu sehen ist. */
 private enum class TourPhase {
     /** Die echte Artikelliste. */
     LIST,
-    /** Die echte Artikelliste mit Rückgängig-Snackbar. */
-    UNDO,
     /** Demo-Reader mit Dock. */
     READER,
-    /** Demo-Reader mit geöffnetem „…“-Menü. */
-    READER_MENU,
-    /** Demo-Reader mit geöffnetem Teilen-Menü. */
-    READER_SHARE_MENU,
-    /** Demo-Reader mit markiertem Text. */
-    HIGHLIGHTS,
 }
 
-/** Elemente, die die Tour hervorheben kann. Die ersten drei liefert die echte Artikelliste. */
+/** Elemente, die die Tour hervorheben kann. Die ersten beiden liefert die echte Artikelliste. */
 enum class TourAnchor {
     PLUS_BUTTON,
     DOCK,
-    FIRST_ARTICLE,
-    /** Zahnrad, in dessen Menü die Ansicht gewechselt wird. */
-    VIEW_TOGGLE,
-    DEMO_UNDO_SNACKBAR,
     DEMO_READER_MENU_BUTTON,
-    DEMO_READER_SHARE_BUTTON,
-    DEMO_MENU_APPEARANCE,
-    DEMO_MENU_TAGS,
-    DEMO_MENU_REMINDER,
-    DEMO_MENU_REPORT,
-    DEMO_HIGHLIGHT,
 }
 
 private data class TourStep(
@@ -193,34 +127,16 @@ private data class TourStep(
     val anchor: TourAnchor?,
     /** Rund statt abgerundet hervorheben (Icon-Buttons der Toolbar). */
     val circularSpotlight: Boolean = false,
-    /** Nur in der Listenansicht (Wischgesten gibt es nur dort). */
-    val listViewOnly: Boolean = false,
-    /** Auswahl der Akzentfarbe in der Karte (letzter Schritt). */
-    val showsAccentPicker: Boolean = false,
     /** Die anderen Merlin-Apps (Web, Browser-Erweiterungen, Thunderbird) in der Karte. */
     val showsCrossPromo: Boolean = false,
-    /** Frage nach dem Bibliotheksausweis (Genios). */
-    val showsGeniosChooser: Boolean = false,
 )
 
-private fun tourSteps(isCardView: Boolean, showGenios: Boolean): List<TourStep> = listOf(
-    TourStep(Icons.Filled.WavingHand, R.string.onboarding_step1_title, R.string.onboarding_step1_body, TourPhase.LIST, null),
+private val tourSteps: List<TourStep> = listOf(
     TourStep(Icons.Filled.AddCircleOutline, R.string.onboarding_step2_title, R.string.onboarding_step2_body, TourPhase.LIST, TourAnchor.PLUS_BUTTON, circularSpotlight = true),
     TourStep(Icons.Filled.Dashboard, R.string.onboarding_step3_title, R.string.android_onboarding_navigationMenu_body, TourPhase.LIST, TourAnchor.DOCK),
-    TourStep(Icons.Filled.GridView, R.string.onboarding_step4_title, R.string.onboarding_step4_body, TourPhase.LIST, TourAnchor.VIEW_TOGGLE, circularSpotlight = true),
-    TourStep(Icons.Filled.SwipeLeft, R.string.onboarding_step5_title, R.string.onboarding_step5_body, TourPhase.LIST, TourAnchor.FIRST_ARTICLE, listViewOnly = true),
-    TourStep(Icons.Filled.SwipeRight, R.string.onboarding_step6_title, R.string.onboarding_step6_body, TourPhase.LIST, TourAnchor.FIRST_ARTICLE, listViewOnly = true),
     TourStep(Icons.AutoMirrored.Filled.MenuOpen, R.string.onboarding_step7_title, R.string.android_onboarding_readerMenu_body, TourPhase.READER, TourAnchor.DEMO_READER_MENU_BUTTON),
-    TourStep(Icons.Filled.FormatSize, R.string.onboarding_step8_title, R.string.onboarding_step8_body, TourPhase.READER_MENU, TourAnchor.DEMO_MENU_APPEARANCE),
-    TourStep(Icons.Filled.Tag, R.string.onboarding_step9_title, R.string.onboarding_step9_body, TourPhase.READER_MENU, TourAnchor.DEMO_MENU_TAGS),
-    TourStep(Icons.Filled.Notifications, R.string.onboarding_step10_title, R.string.onboarding_step10_body, TourPhase.READER_MENU, TourAnchor.DEMO_MENU_REMINDER),
-    TourStep(Icons.Filled.Flag, R.string.onboarding_step11_title, R.string.onboarding_step11_bodyShare, TourPhase.READER_SHARE_MENU, TourAnchor.DEMO_MENU_REPORT),
-    TourStep(Icons.Filled.BorderColor, R.string.onboarding_step12_title, R.string.onboarding_step12_body, TourPhase.HIGHLIGHTS, TourAnchor.DEMO_HIGHLIGHT),
-    TourStep(Icons.AutoMirrored.Filled.Undo, R.string.android_onboarding_undo_title, R.string.android_onboarding_undo_body, TourPhase.UNDO, TourAnchor.DEMO_UNDO_SNACKBAR),
     TourStep(Icons.Filled.Devices, R.string.onboarding_crossPromo_title, R.string.onboarding_crossPromo_body, TourPhase.LIST, null, showsCrossPromo = true),
-    TourStep(Icons.Filled.Palette, R.string.onboarding_accentColor_title, R.string.onboarding_accentColor_body, TourPhase.LIST, null, showsAccentPicker = true),
-    TourStep(Icons.Filled.AccountBalance, R.string.onboarding_genios_title, R.string.genios_hint, TourPhase.LIST, null, showsGeniosChooser = true),
-).filter { !(isCardView && it.listViewOnly) && (showGenios || !it.showsGeniosChooser) }
+)
 
 /** Positionen der hervorhebbaren Elemente, in Root-Koordinaten. */
 class TourAnchors {
@@ -238,48 +154,27 @@ private val CardBackground = Color(0xF21C1C1E)
 
 /**
  * Die Tour als Overlay über der Artikelliste. [onFinish] setzt das „Tour erledigt“-Flag und
- * blendet das Overlay aus; [onAccentColorChange] speichert eine in der Tour gewählte Akzentfarbe,
- * [onAccentColorCommit] schickt sie am Ende einmal an den Server.
+ * blendet das Overlay aus.
  */
 @Composable
 fun OnboardingTourOverlay(
     anchors: TourAnchors,
-    isCardView: Boolean,
     accentColorHex: String,
-    /** Kommentare im Lesemenü (nur merlin-nextcloud). */
-    showComments: Boolean,
     /** Web-Oberfläche des angemeldeten Servers für den Schritt „Zusammenspiel“, null ohne Server. */
     webUrl: String?,
-    onAccentColorChange: (String) -> Unit,
-    onAccentColorCommit: () -> Unit,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Nur, wenn der Server eine Bibliotheksliste hat. */
-    showGenios: Boolean = false,
-    geniosLibraryNames: List<String> = emptyList(),
-    onChooseGeniosLibrary: () -> Unit = {},
-    onGeniosAsked: () -> Unit = {},
 ) {
-    // Beim Öffnen festhalten, damit sich die Schrittzahl nicht verschiebt, wenn jemand während
-    // der Tour (theoretisch) die Ansicht wechselt.
-    // Die Bibliotheksliste kann erst nach dem Start der Tour eintreffen, ihr Schritt steht am Ende.
-    val steps = remember(showGenios) { tourSteps(isCardView, showGenios) }
+    val steps = tourSteps
     var stepIndex by rememberSaveable { mutableIntStateOf(0) }
     val index = stepIndex.coerceIn(0, steps.lastIndex)
     val step = steps[index]
     val isLast = index == steps.lastIndex
-    var accentChanged by remember { mutableStateOf(false) }
     val accent = remember(accentColorHex) { parseHexColor(accentColorHex) }
-
-    fun finish() {
-        if (accentChanged) onAccentColorCommit()
-        if (step.showsGeniosChooser) onGeniosAsked()
-        onFinish()
-    }
 
     // System-Zurück blättert zurück, im ersten Schritt beendet es die Tour.
     BackHandler {
-        if (index > 0) stepIndex = index - 1 else finish()
+        if (index > 0) stepIndex = index - 1 else onFinish()
     }
 
     // Eigenen Ursprung merken: die Anker liegen in Root-Koordinaten.
@@ -301,16 +196,7 @@ fun OnboardingTourOverlay(
         // Ebene 1: Demo-Inhalt hinter der Abdunkelung (in der Listen-Phase scheint die echte Liste durch).
         when (step.phase) {
             TourPhase.LIST -> Unit
-            TourPhase.UNDO -> DemoUndoSnackbar(anchors)
-            else -> DemoReader(
-                anchors = anchors,
-                accentColorHex = accentColorHex,
-                showComments = showComments,
-                activeAnchor = step.anchor,
-                showMenu = step.phase == TourPhase.READER_MENU,
-                showShareMenu = step.phase == TourPhase.READER_SHARE_MENU,
-                showHighlight = step.phase == TourPhase.HIGHLIGHTS,
-            )
+            TourPhase.READER -> DemoReader(anchors = anchors, accentColorHex = accentColorHex)
         }
 
         // Ebene 2: Abdunkelung mit Spotlight-Aussparung.
@@ -363,18 +249,11 @@ fun OnboardingTourOverlay(
                 steps = steps,
                 index = index,
                 accent = accent,
-                accentColorHex = accentColorHex,
                 onBack = { stepIndex = index - 1 },
-                onNext = { if (isLast) finish() else stepIndex = index + 1 },
-                onSkip = { finish() },
-                onPickAccent = { hex ->
-                    accentChanged = true
-                    onAccentColorChange(hex)
-                },
+                onNext = { if (isLast) onFinish() else stepIndex = index + 1 },
+                onSkip = onFinish,
                 webUrl = webUrl,
                 maxCardHeight = cardMaxHeight,
-                geniosLibraryNames = geniosLibraryNames,
-                onChooseGeniosLibrary = onChooseGeniosLibrary,
             )
         }
     }
@@ -385,15 +264,11 @@ private fun TourCard(
     steps: List<TourStep>,
     index: Int,
     accent: Color,
-    accentColorHex: String,
     onBack: () -> Unit,
     onNext: () -> Unit,
     onSkip: () -> Unit,
-    onPickAccent: (String) -> Unit,
     webUrl: String?,
     maxCardHeight: Dp,
-    geniosLibraryNames: List<String>,
-    onChooseGeniosLibrary: () -> Unit,
 ) {
     val step = steps[index]
     val isLast = index == steps.lastIndex
@@ -445,7 +320,7 @@ private fun TourCard(
                         Icon(
                             s.icon,
                             contentDescription = null,
-                            tint = if (s.showsAccentPicker) accent else Color.White,
+                            tint = Color.White,
                             modifier = Modifier.padding(bottom = 12.dp).size(40.dp),
                         )
                         Text(
@@ -464,24 +339,8 @@ private fun TourCard(
                         )
                     }
                 }
-                if (step.showsAccentPicker) {
-                    AccentColorChooser(accentColorHex, onPickAccent, Modifier.padding(bottom = 24.dp))
-                }
                 if (step.showsCrossPromo) {
                     CrossPromoList(webUrl, accent, Modifier.padding(bottom = 24.dp))
-                }
-                if (step.showsGeniosChooser) {
-                    geniosLibraryNames.forEach {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
-                    }
-                    OutlinedButton(
-                        onClick = onChooseGeniosLibrary,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                        modifier = Modifier.padding(bottom = 24.dp),
-                    ) {
-                        Text(stringResource(R.string.onboarding_genios_choose))
-                    }
-
                 }
             }
 
@@ -605,70 +464,11 @@ private fun CrossPromoRow(
     }
 }
 
-@Composable
-private fun AccentColorChooser(selectedHex: String, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
-    val selectedLabel = stringResource(R.string.android_common_selected)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier) {
-        ACCENT_COLORS.forEach { hex ->
-            val selected = hex.equals(selectedHex, ignoreCase = true)
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(32.dp)
-                    .background(parseHexColor(hex), CircleShape)
-                    .border(if (selected) 3.dp else 0.dp, Color.White, CircleShape)
-                    .clickable { onPick(hex) }
-                    .semantics {
-                        this.selected = selected
-                        if (selected) contentDescription = selectedLabel
-                    },
-            ) {
-                if (selected) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = readableOn(parseHexColor(hex)), modifier = Modifier.size(18.dp))
-                }
-            }
-        }
-    }
-}
-
-// MARK: – Demo-Snackbar
-
-/** Snackbar wie nach dem Archivieren in der Artikelliste (Rückgängig + Schließen). */
-@Composable
-private fun DemoUndoSnackbar(anchors: TourAnchors) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        Snackbar(
-            action = {
-                TextButton(onClick = {}) { Text(stringResource(R.string.articleList_archiveToast_undoButton)) }
-            },
-            dismissAction = {
-                IconButton(onClick = {}) { Icon(Icons.Filled.Close, contentDescription = null) }
-            },
-            modifier = Modifier
-                .padding(12.dp)
-                .tourAnchor(anchors, TourAnchor.DEMO_UNDO_SNACKBAR),
-        ) {
-            Text(stringResource(R.string.articleList_archiveToast_archived))
-        }
-    }
-}
-
 // MARK: – Demo-Reader
 
-/**
- * Beispielartikel mit dem echten [ReaderDock], optional mit geöffnetem „…“- oder Teilen-Menü
- * (dieselben Einträge wie im Reader für einen Text-Artikel) oder markiertem Satz. Texte aus `onboarding.demo.*`.
- */
+/** Beispielartikel mit dem echten [ReaderDock]. Texte aus `onboarding.demo.*`. */
 @Composable
-private fun DemoReader(
-    anchors: TourAnchors,
-    accentColorHex: String,
-    showComments: Boolean,
-    activeAnchor: TourAnchor?,
-    showMenu: Boolean,
-    showShareMenu: Boolean,
-    showHighlight: Boolean,
-) {
+private fun DemoReader(anchors: TourAnchors, accentColorHex: String) {
     val accent = remember(accentColorHex) { parseHexColor(accentColorHex).copy(alpha = 1f) }
     val onAccent = remember(accentColorHex) { parseHexColor(PosterColors.onAccentHex(accentColorHex)) }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -704,35 +504,12 @@ private fun DemoReader(
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(top = 16.dp),
             )
-            if (showHighlight) {
-                val text = stringResource(R.string.onboarding_demo_sampleHighlight)
-                val phrase = stringResource(R.string.onboarding_demo_sampleHighlightPhrase)
-                val start = text.indexOf(phrase)
-                val annotated = buildAnnotatedString {
-                    if (start < 0) {
-                        withStyle(SpanStyle(background = HighlightYellow, color = Color.Black)) { append(text) }
-                    } else {
-                        append(text.substring(0, start))
-                        withStyle(SpanStyle(background = HighlightYellow, color = Color.Black)) { append(phrase) }
-                        append(text.substring(start + phrase.length))
-                    }
-                }
-                Text(
-                    annotated,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier
-                        .padding(top = 16.dp)
-                        .tourAnchor(anchors, TourAnchor.DEMO_HIGHLIGHT),
-                )
-            } else {
-                Text(
-                    stringResource(R.string.onboarding_demo_sampleArticle_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-            }
+            Text(
+                stringResource(R.string.onboarding_demo_sampleArticle_body),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = 16.dp),
+            )
         }
 
         // Das echte Dock, hier ohne Funktion.
@@ -743,85 +520,11 @@ private fun DemoReader(
             onMenuChange = {},
             accentColor = accent,
             onAccentColor = onAccent,
-            shareModifier = Modifier.tourAnchor(anchors, TourAnchor.DEMO_READER_SHARE_BUTTON),
             moreModifier = Modifier.tourAnchor(anchors, TourAnchor.DEMO_READER_MENU_BUTTON),
             modifier = Modifier.align(Alignment.BottomCenter),
         )
-
-        if (showMenu || showShareMenu) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
-            DemoReaderMenu(
-                anchors = anchors,
-                activeAnchor = activeAnchor,
-                showShare = showShareMenu,
-                showComments = showComments,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 78.dp),
-            )
-        }
     }
 }
-
-/** „…“- bzw. Teilen-Menü wie im Reader (Text-Artikel): gleiche Einträge, Reihenfolge, Symbole. */
-@Composable
-private fun DemoReaderMenu(
-    anchors: TourAnchors,
-    activeAnchor: TourAnchor?,
-    showShare: Boolean,
-    showComments: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val requesters = remember { TourAnchor.entries.associateWith { BringIntoViewRequester() } }
-    // Auf kleinen Bildschirmen passt das Menü nicht ganz: den erklärten Eintrag hineinscrollen.
-    LaunchedEffect(activeAnchor, showShare) {
-        activeAnchor?.let { requesters[it]?.bringIntoView() }
-    }
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 8.dp,
-        modifier = modifier.width(260.dp).heightIn(max = 520.dp),
-    ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            @Composable
-            fun item(icon: ImageVector, label: String, anchor: TourAnchor? = null) {
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    leadingIcon = { Icon(icon, contentDescription = null) },
-                    onClick = {},
-                    modifier = if (anchor != null) {
-                        Modifier
-                            .bringIntoViewRequester(requesters.getValue(anchor))
-                            .tourAnchor(anchors, anchor)
-                    } else {
-                        Modifier
-                    },
-                )
-            }
-            if (showShare) {
-                item(Icons.Filled.Share, stringResource(R.string.articleReader_sideMenu_share))
-                item(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.articleReader_sideMenu_openInBrowser))
-                item(Icons.Filled.History, stringResource(R.string.articleReader_sideMenu_openViaArchive))
-                item(Icons.Filled.Link, stringResource(R.string.articleReader_topMenu_copyOriginalLink))
-                item(Icons.Filled.Public, stringResource(R.string.articleReader_topMenu_shareReadingView))
-                item(Icons.Filled.Flag, stringResource(R.string.articleReader_sideMenu_reportArticle), TourAnchor.DEMO_MENU_REPORT)
-            } else {
-                item(Icons.Outlined.Star, stringResource(R.string.articleReader_topMenu_favorite))
-                item(Icons.Filled.Search, stringResource(R.string.articleReader_sideMenu_find))
-                if (showComments) {
-                    item(Icons.AutoMirrored.Outlined.Comment, stringResource(R.string.articleReader_topMenu_showComments))
-                }
-                item(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.articleReader_sideMenu_startReadAloud))
-                item(Icons.Filled.KeyboardDoubleArrowDown, stringResource(R.string.articleReader_handsFree_start))
-                item(Icons.Filled.Tag, stringResource(R.string.articleReader_sideMenu_editTags), TourAnchor.DEMO_MENU_TAGS)
-                item(Icons.Filled.NotificationAdd, stringResource(R.string.articleReader_sideMenu_setReminder), TourAnchor.DEMO_MENU_REMINDER)
-                item(Icons.Filled.FormatSize, stringResource(R.string.articleReader_topMenu_appearance), TourAnchor.DEMO_MENU_APPEARANCE)
-                item(Icons.Filled.Delete, stringResource(R.string.common_delete))
-            }
-        }
-    }
-}
-
-private val HighlightYellow = Color(0xFFFFE066)
 
 private fun parseHexColor(hex: String): Color =
     runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color(0xFFFF3B30))

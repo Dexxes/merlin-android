@@ -213,7 +213,7 @@ fun ShareScreen(
         ) {
           Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
             if (mode == Mode.ONBOARDING) {
-                OnboardingScreen(onLoginSuccess = { viewModel.onLoginSuccess() })
+                OnboardingScreen(onLoginSuccess = { viewModel.onLoginSuccess() }, embedded = true)
             } else Column {
                 Column(
                     modifier = Modifier
