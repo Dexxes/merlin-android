@@ -14,7 +14,6 @@ import dev.merlin.android.data.ImageCacheService
 import dev.merlin.android.data.OfflineMutationQueue
 import dev.merlin.android.data.PdfCacheService
 import dev.merlin.android.data.PreferencesStore
-import dev.merlin.android.data.SettingsSyncQueue
 import dev.merlin.android.data.assertSupported
 import dev.merlin.android.data.createCheckedArticle
 import dev.merlin.android.stats.StatsService
@@ -95,8 +94,8 @@ class ArticlesViewModel @Inject constructor(
     /** Äquivalent zu `HapticFeedback` (iOS) – Vibration-Feedback bei Favorit/Archiv/Löschen, siehe Aufrufe unten. */
     private val hapticUtil: HapticUtil,
     private val credentialsStore: CredentialsStore,
-    private val settingsSyncQueue: SettingsSyncQueue,
     private val statsService: StatsService,
+    private val firstRunStore: dev.merlin.android.data.FirstRunStore,
 ) : ViewModel() {
 
     /** Auf dem Gerät gespeicherte Vorlese-Audios (Zeichen in Karte und Liste). */
@@ -110,7 +109,7 @@ class ArticlesViewModel @Inject constructor(
         get() = credentialsStore.supportsNextcloudOnlyFeatures
 
     /**
-     * Web-Oberfläche des angemeldeten Servers (Tour-Schritt „Zusammenspiel“): bei Nextcloud die App
+     * Web-Oberfläche des angemeldeten Servers (Tour-Schritt „Zusammenspiel“ und „Merlin-Apps“): bei Nextcloud die App
      * unter `/index.php/apps/merlin/`, beim Standalone-Server die Startseite; null ohne Server.
      */
     val webUrl: String?
@@ -315,28 +314,10 @@ class ArticlesViewModel @Inject constructor(
         viewModelScope.launch { preferencesStore.setTourDone(value) }
     }
 
-    /** Akzentfarbe aus dem letzten Tour-Schritt (dieselbe Einstellung wie im Erscheinungsbild). */
-    fun setAccentColorHex(hex: String) {
-        viewModelScope.launch { preferencesStore.setAccentProgressColorHex(hex) }
-    }
-
-    /**
-     * Schickt eine in der Tour geänderte Akzentfarbe einmal an den Server (wie
-     * `AppearanceViewModel`), offline später über [SettingsSyncQueue].
-     */
-    fun syncAccentColorToServer() {
-        viewModelScope.launch {
-            try {
-                api.updateSettings(preferencesStore.toServerSettings())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (e is IOException) {
-                    settingsSyncQueue.markDirty()
-                    settingsSyncQueue.scheduleRetry()
-                }
-            }
-        }
+    /** „App-Tour“ im Zahnrad-Menü: Tour und die Hinweiskarte im Reader erneut zeigen. */
+    fun restartTour() {
+        firstRunStore.setReaderHintsSeen(false)
+        setTourDone(false)
     }
 
     /** Schaltet zwischen List- und Card-Ansicht um (Toggle sitzt im Hamburger-Menü, siehe `ArticleListScreen.kt`). */

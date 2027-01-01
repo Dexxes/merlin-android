@@ -49,12 +49,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
+import dev.merlin.android.data.FirstRunStore
 import dev.merlin.android.data.PreferencesStore
 import dev.merlin.android.models.ReaderTheme
 import dev.merlin.android.nav.AppNavigator
 import dev.merlin.android.network.CredentialsStore
 import dev.merlin.android.share.FileShareService
 import dev.merlin.android.ui.components.FileShareHost
+import dev.merlin.android.ui.firstrun.FirstArticleScreen
+import dev.merlin.android.ui.firstrun.SetupScreen
 import dev.merlin.android.ui.reader.ArticleReaderScreen
 import dev.merlin.android.ui.screens.ArticleListScreen
 import dev.merlin.android.ui.screens.OnboardingScreen
@@ -71,7 +74,7 @@ import javax.inject.Inject
 /**
  * Äquivalent zum App-Einstieg aus `MerlinApp.swift`/`ArticleListView.swift`.
  * Zeigt den [OnboardingScreen], solange [CredentialsStore.isConfigured] `false`
- * ist; danach ein kleines `NavHost` mit den Routen `list`/`reader/{articleId}`/
+ * ist, danach einmalig [SetupScreen] und [FirstArticleScreen] (siehe [FirstRunStore]), dann ein kleines `NavHost` mit den Routen `list`/`reader/{articleId}`/
  * `reminders` als Äquivalent zu iOS' `NavigationStack` zwischen `ArticleListView`,
  * `ArticleReaderView` und der per Sheet geöffneten `RemindersView`.
  *
@@ -91,6 +94,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var preferencesStore: PreferencesStore
+
+    @Inject
+    lateinit var firstRunStore: FirstRunStore
 
     @Inject
     lateinit var fileShareService: FileShareService
@@ -142,6 +148,9 @@ class MainActivity : ComponentActivity() {
                 // (Logout/Cache leeren), erscheint das Onboarding – unabhängig davon, welcher
                 // Screen gerade offen ist oder ob Netzwerkaufrufe noch laufen/fehlschlagen.
                 val isConfigured by credentialsStore.isConfiguredFlow.collectAsState()
+                // Offener Schritt der Ersteinrichtung; die Artikelliste erst, wenn sie durch ist.
+                val firstRunStep by firstRunStore.step.collectAsState()
+                val showsMain = isConfigured && firstRunStep == FirstRunStore.Step.DONE
                 // Splash nur einmal pro App-Start (nicht erneut nach Rotation o. Ä.).
                 var splashVisible by rememberSaveable { mutableStateOf(true) }
                 var showOfflinePrompt by remember { mutableStateOf(false) }
@@ -155,7 +164,7 @@ class MainActivity : ComponentActivity() {
                     if (!splashVisible) return@LaunchedEffect
                     val start = SystemClock.elapsedRealtime()
                     delay(SPLASH_MIN_MILLIS)
-                    while (isConfigured && splashGate.isBusy()) {
+                    while (isConfigured && firstRunStep == FirstRunStore.Step.DONE && splashGate.isBusy()) {
                         if (!showOfflinePrompt && SystemClock.elapsedRealtime() - start >= OFFLINE_PROMPT_DELAY_MILLIS) {
                             showOfflinePrompt = true
                         }
@@ -175,7 +184,7 @@ class MainActivity : ComponentActivity() {
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        if (isConfigured) {
+                        if (showsMain) {
                             val navController = rememberNavController()
 
                             // Deep-Link aus Reminder-Notification (siehe AppNavigator/handleIntent):
@@ -275,9 +284,13 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-                        } else {
+                        } else if (!isConfigured) {
                             // Nach erfolgreichem Login schaltet `isConfiguredFlow` von selbst um.
                             OnboardingScreen(onLoginSuccess = {})
+                        } else if (firstRunStep == FirstRunStore.Step.ARTICLE) {
+                            FirstArticleScreen()
+                        } else {
+                            SetupScreen()
                         }
                     }
 

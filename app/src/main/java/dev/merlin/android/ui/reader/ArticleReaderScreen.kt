@@ -137,6 +137,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import dev.merlin.android.models.Article
+import dev.merlin.android.models.ContentGroup
 import dev.merlin.android.models.FileMetadataParser
 import dev.merlin.android.models.Highlight
 import dev.merlin.android.models.HighlightCreate
@@ -226,6 +227,7 @@ fun ArticleReaderScreen(
     val accentColorHex by viewModel.accentColorHex.collectAsState()
     val quoteMode by viewModel.quoteMode.collectAsState()
     val quotePrefs by viewModel.quotePrefs.collectAsState()
+    val readerHintsPending by viewModel.readerHintsPending.collectAsState()
 
     // Native Chrome (ReaderHeader/ReaderBottomBar) folgt bewusst dem gewählten
     // Reader-Theme statt `MaterialTheme.colorScheme` (System-Theme) – sonst klafft die Chrome
@@ -1100,6 +1102,22 @@ fun ArticleReaderScreen(
             progress = { scrollProgress },
             colorHex = accentColorHex,
             modifier = Modifier.fillMaxSize(),
+        )
+    }
+
+    // Einmalig beim ersten Text-Artikel (nicht PDF, Video, Audio, Datei), sobald der Text steht.
+    val hintsArticle = article
+    if (readerHintsPending && initialScrollProgress != null && hintsArticle != null &&
+        ContentGroup.of(hintsArticle) == ContentGroup.PAGES && !hintsArticle.isPdf &&
+        !NativeVideoHost.matches(hintsArticle.url) && !hintsArticle.isProcessing &&
+        !hintsArticle.content.isNullOrEmpty()
+    ) {
+        ReaderHintsSheet(
+            showQuote = quoteMode,
+            hasComments = viewModel.supportsNextcloudOnlyFeatures,
+            accentColor = accentColor,
+            onAccentColor = onAccentColor,
+            onDismiss = viewModel::dismissReaderHints,
         )
     }
 

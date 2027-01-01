@@ -8,7 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Titles and teasers are hyphenated: in the article list, the reader header and the reminders.
+- New first-run setup: welcome page, sign-in, a short setup (accent color, library card,
+  deletion period) and saving the first article. Existing users see none of it.
+- A one-time card on the first text article explains highlighting, reading aloud, the quote
+  card and public links. "App tour" shows it again.
+- The empty "Unread" list offers "Add link" and explains sharing.
+
+### Changed
+- The app tour is down to four cards (saving, navigation, reading menu, other Merlin apps).
+
+### Fixed
+- A single connection error while waiting for the login no longer aborts it.
+- Sign-in errors are shown as understandable messages in the app's language.
+- Rotating the device keeps the login page and the entered address.
+- "Cancel" during a running check no longer saves the credentials anyway.
 
 ## [1.0.4]
 

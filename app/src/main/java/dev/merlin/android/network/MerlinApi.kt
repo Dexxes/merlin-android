@@ -269,6 +269,10 @@ interface MerlinApi {
     @PUT("api/settings")
     suspend fun updateRawSettings(@Body body: Map<String, String>): SuccessResponse
 
+    /** Löschfrist-Hinweis als gelesen markieren (gilt auch für die Nextcloud-Web-App). */
+    @POST("api/retention/notice")
+    suspend fun acknowledgeRetentionNotice(): JsonObject
+
     /** Bibliotheken mit GENIOS eBib (siehe `GeniosLibraryStore`). */
     @GET("api/genios-libraries")
     suspend fun getGeniosLibraries(): GeniosLibrariesResponse

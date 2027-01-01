@@ -176,7 +176,7 @@ fun ListTopChrome(
                     onClick = onReminders,
                 )
                 FloatingDivider()
-                Box(Modifier.tourAnchor(tourAnchors, TourAnchor.VIEW_TOGGLE)) {
+                Box {
                     FloatingButton(
                         icon = Icons.Outlined.Settings,
                         contentDescription = stringResource(R.string.common_settings),

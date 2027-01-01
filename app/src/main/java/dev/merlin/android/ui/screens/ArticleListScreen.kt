@@ -3,8 +3,6 @@ package dev.merlin.android.ui.screens
 import dev.merlin.android.ui.components.TtsMiniPlayer
 import dev.merlin.android.viewmodel.TtsViewModel
 import android.content.res.Configuration
-import dev.merlin.android.viewmodel.GeniosViewModel
-import dev.merlin.android.ui.genios.GeniosLibraryPickerDialog
 import androidx.compose.animation.AnimatedVisibility
 import android.app.Activity
 import androidx.activity.compose.BackHandler
@@ -15,6 +13,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,6 +59,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SmallFloatingActionButton
@@ -78,6 +79,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
@@ -101,6 +103,7 @@ import dev.merlin.android.R
 import dev.merlin.android.models.Article
 import dev.merlin.android.models.ArticleFilter
 import dev.merlin.android.models.Tag
+import dev.merlin.android.ui.firstrun.ShareIllustration
 import dev.merlin.android.ui.tour.OnboardingTourOverlay
 import dev.merlin.android.ui.tour.TourAnchor
 import dev.merlin.android.ui.tour.rememberTourAnchors
@@ -153,6 +156,7 @@ fun ArticleListScreen(
     var searchVisible by remember { mutableStateOf(false) }
     var tagsArticleId by remember { mutableStateOf<Int?>(null) }
     var showAddSheet by remember { mutableStateOf(false) }
+    var showShareHelp by rememberSaveable { mutableStateOf(false) }
     var showTagFilterSheet by remember { mutableStateOf(false) }
     var showApps by remember { mutableStateOf(false) }
     var showTagSheet by remember { mutableStateOf(false) }
@@ -327,7 +331,11 @@ fun ArticleListScreen(
                                     filter = selectedFilter,
                                     tagName = selectedTagName,
                                     onRefresh = { viewModel.load() },
-                                    modifier = Modifier.align(Alignment.Center),
+                                    // Nur in der Hauptansicht „Ungelesen“, nicht bei einer Suche ohne Treffer.
+                                    showsAddHints = selectedTagId == null && selectedFilter == ArticleFilter.PAGES_UNREAD &&
+                                        searchQuery.isBlank(),
+                                    onAddLink = { showAddSheet = true },
+                                    onHowToShare = { showShareHelp = true },
                                 )
                             }
                             else -> {
@@ -361,7 +369,7 @@ fun ArticleListScreen(
                                     verticalArrangement = if (isCardView) Arrangement.spacedBy(12.dp) else Arrangement.Top,
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
-                                    itemsIndexed(articles, key = { _, it -> it.id }) { index, article ->
+                                    itemsIndexed(articles, key = { _, it -> it.id }) { _, article ->
                                         LaunchedEffect(article.id) { viewModel.loadMoreIfNeeded(article) }
                                         if (isCardView) {
                                             ArticleGridCard(
@@ -385,10 +393,7 @@ fun ArticleListScreen(
                                                 audioStored = article.id in offlineAudio.stored,
                                             )
                                         } else {
-                                            Column(
-                                                // Erste Zeile für die Wisch-Schritte der App-Tour.
-                                                modifier = if (index == 0) Modifier.tourAnchor(tourAnchors, TourAnchor.FIRST_ARTICLE) else Modifier,
-                                            ) {
+                                            Column {
                                                 ArticleRow(
                                                     article = article,
                                                     imageLoader = viewModel.imageLoader,
@@ -455,7 +460,7 @@ fun ArticleListScreen(
                         onSettings = onSettingsClick,
                         onApps = { showApps = true },
                         onToggleCardView = { viewModel.setIsCardView(!isCardView) },
-                        onAppTour = { viewModel.setTourDone(false) },
+                        onAppTour = { viewModel.restartTour() },
                         onSearch = { searchVisible = true },
                         onAdd = { showAddSheet = true },
                     )
@@ -511,28 +516,12 @@ fun ArticleListScreen(
             }
         }
 
-    // App-Tour beim ersten Start (und nach „App-Tour“ im Zahnrad-Menü), wie in ArticleListView.swift.
+    // App-Tour nach der Ersteinrichtung (und nach „App-Tour“ im Zahnrad-Menü), wie in ArticleListView.swift.
     if (tourDone == false) {
-        val geniosViewModel: GeniosViewModel = hiltViewModel()
-        val geniosLibraries by geniosViewModel.libraries.collectAsState()
-        val geniosSelectedIds by geniosViewModel.selectedIds.collectAsState()
-        var showGeniosPicker by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { geniosViewModel.refresh() }
-        if (showGeniosPicker) {
-            GeniosLibraryPickerDialog(geniosViewModel, onDismiss = { showGeniosPicker = false })
-        }
         OnboardingTourOverlay(
-            showGenios = geniosLibraries.isNotEmpty(),
-            geniosLibraryNames = geniosLibraries.filter { it.id in geniosSelectedIds }.map { it.name },
-            onChooseGeniosLibrary = { showGeniosPicker = true },
-            onGeniosAsked = geniosViewModel::markAsked,
             anchors = tourAnchors,
-            isCardView = isCardView,
             accentColorHex = accentColorHex,
-            showComments = supportsNextcloudOnly,
             webUrl = viewModel.webUrl,
-            onAccentColorChange = viewModel::setAccentColorHex,
-            onAccentColorCommit = viewModel::syncAccentColorToServer,
             onFinish = { viewModel.setTourDone(true) },
         )
     }
@@ -556,6 +545,25 @@ fun ArticleListScreen(
 
     if (showAddSheet) {
         AddArticleSheet(onDismiss = { showAddSheet = false }, viewModel = viewModel)
+    }
+
+    if (showShareHelp) {
+        AlertDialog(
+            onDismissRequest = { showShareHelp = false },
+            title = { Text(stringResource(R.string.firstRun_emptyList_howToShare)) },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                ) {
+                    Text(stringResource(R.string.firstRun_article_shareAndroid))
+                    ShareIllustration()
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showShareHelp = false }) { Text(stringResource(R.string.common_ok)) }
+            },
+        )
     }
 
     if (showTagSheet) {
@@ -699,9 +707,14 @@ private fun EmptyState(
     filter: ArticleFilter,
     tagName: String?,
     onRefresh: () -> Unit,
+    /** Hauptansicht: statt des Standardtexts erklären, wie man etwas speichert. */
+    showsAddHints: Boolean,
+    onAddLink: () -> Unit,
+    onHowToShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val message = when {
+        showsAddHints -> stringResource(R.string.firstRun_emptyList_body)
         tagName != null -> stringResource(R.string.articleList_emptyState_taggedMessage, tagName)
         else -> stringResource(
             when (filter) {
@@ -719,10 +732,14 @@ private fun EmptyState(
             },
         )
     }
+    // Scrollbar: große Schrift/Querformat, und Pull-to-Refresh braucht scrollbaren Inhalt.
     Column(
-        modifier = modifier.padding(horizontal = 24.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 24.dp, end = 24.dp, top = TOP_CHROME_HEIGHT, bottom = DOCK_HEIGHT),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         Icon(
             imageVector = filter.icon,
@@ -737,6 +754,10 @@ private fun EmptyState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (showsAddHints) {
+            Button(onClick = onAddLink) { Text(stringResource(R.string.firstRun_emptyList_addLink)) }
+            TextButton(onClick = onHowToShare) { Text(stringResource(R.string.firstRun_emptyList_howToShare)) }
+        }
         OutlinedButton(onClick = onRefresh, modifier = Modifier.padding(top = 4.dp)) {
             Text(stringResource(R.string.articleList_emptyState_refreshButton))
         }

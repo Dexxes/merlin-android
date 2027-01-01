@@ -80,7 +80,6 @@ internal fun ReaderDock(
     onAccentColor: Color,
     modifier: Modifier = Modifier,
     /** Für den Spotlight der App-Tour. */
-    shareModifier: Modifier = Modifier,
     moreModifier: Modifier = Modifier,
     shareMenu: @Composable () -> Unit = {},
     actionMenu: @Composable () -> Unit = {},
@@ -94,7 +93,7 @@ internal fun ReaderDock(
             onArchiveAndBack,
             Modifier.weight(1f),
         )
-        Box(Modifier.weight(1f).fillMaxHeight().then(shareModifier)) {
+        Box(Modifier.weight(1f).fillMaxHeight()) {
             DockButton(
                 Icons.Filled.Share,
                 stringResource(R.string.common_share),

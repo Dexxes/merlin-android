@@ -5,6 +5,7 @@ import dev.merlin.android.R
 import dev.merlin.android.network.CredentialsStore
 import dev.merlin.android.network.HttpsUrls
 import dev.merlin.android.network.ServerDetection
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -135,32 +136,43 @@ class LoginFlowService @Inject constructor(
         }
     }
 
-    /** Schritt 2: Pollt bis zu 5 Minuten lang, bis der Login im Browser abgeschlossen ist. */
-    suspend fun pollForCredentials() = withContext(Dispatchers.IO) {
+    /**
+     * Schritt 2: Pollt bis zu 5 Minuten lang, bis der Login im Browser abgeschlossen ist. Ein
+     * Verbindungsfehler (z. B. Netzwechsel) bricht nicht ab, es wird weiter versucht.
+     */
+    suspend fun pollForCredentials() {
         val token = pollToken ?: throw LoginFlowException.ServerError("Login flow not started")
         val endpoint = pollEndpoint ?: throw LoginFlowException.ServerError("Login flow not started")
-
-        val deadline = System.currentTimeMillis() + 5 * 60 * 1000L
-        val intervalMillis = 5_000L
 
         // Login-Seite in jedem Fall schließen (Erfolg, Timeout, Fehler, Abbruch) –
         // sonst bliebe das Vollbild über einer Fehlermeldung stehen.
         try {
-            while (System.currentTimeMillis() < deadline) {
-                val result = attemptPoll(endpoint, token)
-                if (result != null) {
-                    credentialsStore.nextcloudUrl = HttpsUrls.upgrade(result.server)
-                    credentialsStore.username = result.loginName
-                    credentialsStore.appPassword = result.appPassword
-                    return@withContext
-                }
-                delay(intervalMillis)
-            }
-
-            throw LoginFlowException.Timeout
+            val result = withContext(Dispatchers.IO) { awaitResult(endpoint, token) }
+            // Erst wieder beim Aufrufer (Main-Thread, wie "Abbrechen") speichern: Wurde während
+            // eines laufenden Polls abgebrochen, wirft `withContext` statt ein Ergebnis zu liefern.
+            credentialsStore.nextcloudUrl = HttpsUrls.upgrade(result.server)
+            credentialsStore.username = result.loginName
+            credentialsStore.appPassword = result.appPassword
         } finally {
-            _loginUrl.value = null
+            // Ein abgelöster Vorgang darf die Login-Seite des neuen nicht schließen.
+            if (pollToken == token) _loginUrl.value = null
         }
+    }
+
+    private suspend fun awaitResult(endpoint: String, token: String): PollResult {
+        val deadline = System.currentTimeMillis() + 5 * 60 * 1000L
+        val intervalMillis = 5_000L
+
+        while (System.currentTimeMillis() < deadline) {
+            val result = try {
+                attemptPoll(endpoint, token)
+            } catch (e: IOException) {
+                null
+            }
+            if (result != null) return result
+            delay(intervalMillis)
+        }
+        throw LoginFlowException.Timeout
     }
 
     /** Gibt das Ergebnis zurück, `null` solange der Nutzer noch nicht fertig ist. */
@@ -208,13 +220,15 @@ class LoginFlowService @Inject constructor(
 }
 
 /**
- * Fehlermeldung eines fehlgeschlagenen Logins für die Oberfläche (Einstellungen/Onboarding), in
- * der Sprache der App. Server-Fehlertexte ([LoginFlowService.LoginFlowException.ServerError])
- * werden unverändert durchgereicht.
+ * Fehlermeldung eines fehlgeschlagenen Logins für die Oberfläche, in der Sprache der App.
+ * Rohe Server- bzw. Ausnahmetexte werden nicht angezeigt.
  */
-fun loginErrorMessage(context: Context, e: Exception): String = when (e) {
-    LoginFlowService.LoginFlowException.InvalidServerUrl -> context.getString(R.string.android_login_error_invalidServerUrl)
-    LoginFlowService.LoginFlowException.NoMerlinServer -> context.getString(R.string.android_login_error_noMerlinServer)
-    LoginFlowService.LoginFlowException.Timeout -> context.getString(R.string.android_login_error_timeout)
-    else -> e.message ?: context.getString(R.string.android_login_error_failed)
-}
+fun loginErrorMessage(context: Context, e: Exception): String = context.getString(
+    when {
+        e is LoginFlowService.LoginFlowException.InvalidServerUrl -> R.string.firstRun_connect_invalidUrl
+        e is LoginFlowService.LoginFlowException.NoMerlinServer -> R.string.firstRun_connect_noServer
+        e is LoginFlowService.LoginFlowException.Timeout -> R.string.firstRun_connect_timeout
+        e is IOException -> R.string.firstRun_connect_offline
+        else -> R.string.firstRun_connect_serverError
+    },
+)
