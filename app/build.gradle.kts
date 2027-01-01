@@ -14,8 +14,8 @@ android {
         applicationId = "merlin.android"
         minSdk = 23
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.3"
+        versionCode = 4
+        versionName = "1.0.4"
         // Update-Prüfung gegen GitHub (update/AppUpdater.kt); im Build-Typ "play" aus.
         buildConfigField("boolean", "SELF_UPDATE", "true")
     }
