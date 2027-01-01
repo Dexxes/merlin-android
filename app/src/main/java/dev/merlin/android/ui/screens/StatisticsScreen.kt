@@ -315,6 +315,28 @@ private fun Places(places: StatsReport.Places, viewModel: StatisticsViewModel) {
 
     Section(R.string.stats_places) {
         if (places.list.isEmpty()) Text(stringResource(R.string.stats_noPlacesRecordedInThisPeriod))
+        if (places.list.isNotEmpty() || places.named.isNotEmpty()) {
+            StatsMap(
+                StatsMapData(
+                    spots = places.list.map { spot ->
+                        val counts = stringResource(
+                            R.string.stats_savedNReadNArchivedN,
+                            spot.save.toString(),
+                            spot.read.toString(),
+                            spot.archive.toString(),
+                        )
+                        StatsMapData.Spot(
+                            lat = spot.lat,
+                            lon = spot.lon,
+                            total = spot.save + spot.read + spot.archive,
+                            title = spot.name ?: "%.5f, %.5f".format(java.util.Locale.US, spot.lat, spot.lon),
+                            detail = (listOf(counts) + spot.sites.take(3).map { it.name }).joinToString(" · "),
+                        )
+                    },
+                    named = places.named.map { StatsMapData.Named(it.lat, it.lon, it.radius, it.name) },
+                ),
+            )
+        }
         places.list.forEach { spot ->
             val position = "%.5f, %.5f".format(java.util.Locale.US, spot.lat, spot.lon)
             Text(spot.name ?: position, style = MaterialTheme.typography.titleSmall)

@@ -704,6 +704,7 @@
     <string name="stats_deleteStatistics">"Delete statistics"</string>
     <string name="stats_highlightsAndComments">"Highlights and comments"</string>
     <string name="stats_locationDenied">"Merlin was not allowed to access the location."</string>
+    <string name="stats_mapOfYourPlaces">"Map of your places"</string>
     <string name="stats_measuredReadingTime">"Measured reading time"</string>
     <string name="stats_nHNMin">"%1$s h %2$s min"</string>
     <string name="stats_nameThisPlace">"Name this place"</string>

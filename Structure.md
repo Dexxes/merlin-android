@@ -472,6 +472,10 @@ wenn eingeschaltet, den Standort nach (`stats/LocationSource.kt`: `LocationManag
 ohne Play-Dienste). Offline archivierte Artikel merken sich Zeit und Ort in
 `PendingMutationEntity.contextJson` (DB-Version 7).
 
+Die Karte der Orte (`ui/screens/StatsMap.kt`) ist eine WebView mit dem mitgelieferten Leaflet 1.9.4
+(`assets/leaflet`, BSD-2-Clause; `stats-map.js` zeichnet, gleichlautend in merlin-ios). Aus dem Netz
+kommen nur die Kacheln von tile.openstreetmap.org, mit eigener Kennung und ohne Referer.
+
 ## Bewusst noch nicht angelegt
 
 Siehe `todo.md` für die vollständige Liste; insbesondere fehlen noch: der SSE-Client.
